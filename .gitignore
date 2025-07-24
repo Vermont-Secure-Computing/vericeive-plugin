@@ -1,0 +1,8 @@
+*.log
+*.zip
+*.tar.gz
+node_modules/
+vendor/
+.DS_Store
+.idea/
+.vscode/
