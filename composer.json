@@ -1,0 +1,21 @@
+{
+    "name": "vermount-secure-computing/dogpay-info-for-woocommerce",
+    "description": "DogPay WooCommerce plugin",
+    "type": "project",
+    "require": {
+        "php": ">=7.4"
+    },
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "VermountSecureComputing\\DogpayInfoForWoocommerce\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "Robert Gludo II",
+            "email": "robert_gludo@yahoo.com"
+        }
+    ],
+    "minimum-stability": "stable"
+}

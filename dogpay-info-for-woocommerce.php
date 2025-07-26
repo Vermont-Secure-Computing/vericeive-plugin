@@ -1,14 +1,15 @@
 <?php
-/*
-Plugin Name: DogPay Info for WooCommerce
-Description: Custom DogPay integration for WooCommerce.
-Version: 0.1
-Author: Robert Gludo II
-*/
+/**
+ * Plugin Name: DogPay Info for WooCommerce
+ * Description: Accept crypto payments (BTC, BCH, LTC, DOGE, ETH, XMR, USDT) using DogPay.
+ * Version: 1.0.0
+ * Author: Vermount Secure Computing
+ * Text Domain: dogpay-info-for-woocommerce
+ */
 
 defined('ABSPATH') || exit;
 
-function dogpay_test_init() {
-    error_log("DogPay plugin initialized");
-}
-add_action('init', 'dogpay_test_init');
+// Autoload all classes via Composer
+require_once __DIR__ . '/vendor/autoload.php';
+
+\VermountSecureComputing\DogpayInfoForWoocommerce\Init::register();
