@@ -5,7 +5,7 @@ namespace VermountSecureComputing\DogpayInfoForWoocommerce\Helper;
 class DogpayHelper {
 	public static function build_authorization_url(): string {
 		$email   = get_bloginfo('admin_email');
-		$webhook = home_url('/wp-json/dogpay/webhook');
+		$webhook = home_url('/wp-json/dogpay/v1/webhook');
 		$redirect = admin_url('admin.php?page=dogpay_settings');
 
 		// Generate webhook secret if not exists

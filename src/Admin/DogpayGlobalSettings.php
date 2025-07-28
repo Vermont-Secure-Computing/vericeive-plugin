@@ -54,6 +54,22 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
 	 * Save settings.
 	 */
 	public function save(): void {
+		// Save manually entered webhook secret
+		if (isset($_POST['dogpay_webhook_secret'])) {
+			$manual_secret = trim(sanitize_text_field($_POST['dogpay_webhook_secret']));
+			if (!empty($manual_secret)) {
+				update_option('dogpay_manual_webhook_secret', $manual_secret);
+				update_option('dogpay_webhook_secret', $manual_secret);
+			}
+		}
+
+		// Auto-generate secret if none exists
+		if (empty(get_option('dogpay_webhook_secret'))) {
+			$generated = bin2hex(random_bytes(16));
+			update_option('dogpay_webhook_secret', $generated);
+		}
+
+		// Proceed with regular WooCommerce save
 		\WC_Admin_Settings::save_fields($this->get_settings());
 	}
 
@@ -61,10 +77,21 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
 	 * Return settings array for the (only) section.
 	 */
 	public function get_settings($current_section = ''): array {
+		$webhook_secret = get_option('dogpay_webhook_secret');
+		$is_webhook_configured = !empty($webhook_secret);
+
+		$webhook_status = $is_webhook_configured
+			? '<mark style="color: green; font-weight: bold;">' . esc_html__('Webhook configured', 'dogpay-info-for-woocommerce') . '</mark>'
+			: '<mark style="color: red; font-weight: bold;">' . esc_html__('Webhook not configured', 'dogpay-info-for-woocommerce') . '</mark>';
 		$is_connected = get_option('dogpay_api_key') && get_option('dogpay_store_id');
 			$connection_status = $is_connected
 				? '<mark style="color: green; font-weight: bold;">' . esc_html__('Connected', 'dogpay-info-for-woocommerce') . '</mark>'
 				: '<mark style="color: red; font-weight: bold;">' . esc_html__('Not Connected', 'dogpay-info-for-woocommerce') . '</mark>';
+
+		$manual_secret = get_option('dogpay_manual_webhook_secret', '');
+		$auto_secret   = get_option('dogpay_webhook_secret', '');
+		
+		$webhook_secret_field_value = $manual_secret ?: '';
 		return [
 			// Connection section.
 			'dogpay_title_connection' => [
@@ -100,7 +127,6 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
 				'markup' => esc_html(get_option('dogpay_store_id', '—')),
 			],
 
-			// (Optional) Add a button to generate API key later via AJAX.
 			'dogpay_wizard' => [
 				'title'  => __('Connect to DogPay', 'dogpay-info-for-woocommerce'),
 				'type'   => 'dogpay_custom_markup',
@@ -118,13 +144,23 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
 			],
 			
 			'dogpay_webhook_secret' => [
-				'title'    => __('Webhook Secret', 'dogpay-info-for-woocommerce'),
+				'title'    => __('Webhook Secret (optional)', 'dogpay-info-for-woocommerce'),
 				'type'     => 'text',
 				'id'       => 'dogpay_webhook_secret',
-				'default'  => get_option('dogpay_webhook_secret', ''),
-				'desc'     => __('Secret used to verify DogPay webhook requests.', 'dogpay-info-for-woocommerce'),
-				'custom_attributes' => ['readonly' => 'readonly'],
+				'default'  => $webhook_secret_field_value,
+				'desc'     => $manual_secret
+					? __('This is your manually entered secret.', 'dogpay-info-for-woocommerce')
+					: __('If left empty, a webhook will be created automatically on save. Only fill out if you know the webhook secret and the webhook was created manually on DogPay Server.', 'dogpay-info-for-woocommerce'),
 			],
+
+			'dogpay_webhook_status' => [
+				'title'  => __('Webhook Status', 'dogpay-info-for-woocommerce'),
+				'type'   => 'dogpay_custom_markup',
+				'id'     => 'dogpay_webhook_status',
+				'markup' => $webhook_status,
+			],
+			
+			
 
 			'dogpay_sectionend_connection' => [
 				'type' => 'sectionend',

@@ -54,6 +54,15 @@ class Init {
             return $tag;
         }, 10, 2);
 
+        add_action('rest_api_init', function () {
+            require_once __DIR__ . '/Controller/DogpayWebhookController.php';
+            register_rest_route('dogpay/v1', '/webhook', [
+                'methods'  => 'POST',
+                'callback' => [\VermountSecureComputing\DogpayInfoForWoocommerce\Controller\DogpayWebhookController::class, 'handle'],
+                'permission_callback' => '__return_true',
+            ]);
+        });        
+
         if (is_admin()) {
             add_filter('woocommerce_get_settings_pages', function($settings) {
                 require_once __DIR__ . '/Admin/DogpayGlobalSettings.php';
