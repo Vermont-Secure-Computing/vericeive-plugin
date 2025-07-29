@@ -61,7 +61,14 @@ class Init {
                 'callback' => [\VermountSecureComputing\DogpayInfoForWoocommerce\Controller\DogpayWebhookController::class, 'handle'],
                 'permission_callback' => '__return_true',
             ]);
-        });        
+        });
+        
+        add_action('admin_post_dogpay_start_auth', function () {
+            $auth_url = \VermountSecureComputing\DogpayInfoForWoocommerce\Helper\DogpayHelper::build_authorization_url();
+            wp_redirect($auth_url);
+            exit;
+        });
+        
 
         if (is_admin()) {
             add_filter('woocommerce_get_settings_pages', function($settings) {

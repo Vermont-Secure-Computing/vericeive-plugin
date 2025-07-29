@@ -3,7 +3,7 @@
 namespace VermountSecureComputing\DogpayInfoForWoocommerce\Gateway;
 
 if (!class_exists('WC_Payment_Gateway')) {
-    return; // Abort loading the class if WooCommerce is not ready
+    return;
 }
 
 use WC_Payment_Gateway;
@@ -11,18 +11,17 @@ use WC_Payment_Gateway;
 class DogpayGateway extends WC_Payment_Gateway {
 
     public function __construct() {
-        $this->id = 'dogpay';
-        $this->method_title = 'DogPay';
+        $this->id                 = 'dogpay';
+        $this->method_title       = 'DogPay';
         $this->method_description = 'Accept crypto payments through DogPay (BTC, BCH, LTC, DOGE, ETH, XMR, USDT)';
-        $this->has_fields = false;
-        $this->supports = [ 'products' ];
+        $this->has_fields         = false;
+        $this->supports           = ['products'];
 
         $this->init_form_fields();
         $this->init_settings();
 
-        $this->title = $this->get_option('title');
+        $this->title   = $this->get_option('title');
         $this->enabled = $this->get_option('enabled');
-        
 
         add_action('woocommerce_update_options_payment_gateways_' . $this->id, [$this, 'process_admin_options']);
     }
@@ -30,30 +29,69 @@ class DogpayGateway extends WC_Payment_Gateway {
     public function init_form_fields() {
         $this->form_fields = [
             'enabled' => [
-                'title' => 'Enable/Disable',
-                'label' => 'Enable DogPay Payment',
-                'type' => 'checkbox',
+                'title'   => 'Enable/Disable',
+                'label'   => 'Enable DogPay Payment',
+                'type'    => 'checkbox',
                 'default' => 'no',
             ],
             'title' => [
-                'title' => 'Title',
-                'type' => 'text',
+                'title'   => 'Title',
+                'type'    => 'text',
                 'default' => 'Cryptocurrency via DogPay',
             ],
         ];
     }
 
+    public function is_available() {
+        $enabled   = get_option('dogpay_api_key') && get_option('dogpay_store_id');
+        $log_debug = "[DogPay] is_available: " . ($enabled ? "true" : "false");
+        error_log($log_debug);
+
+        return $this->enabled === 'yes' && $enabled;
+    }
+
     public function process_payment($order_id) {
         $order = wc_get_order($order_id);
 
+        $api_key   = get_option('dogpay_api_key');
+        $store_id  = get_option('dogpay_store_id');
+        $amount    = $order->get_total();
+        $currency  = $order->get_currency();
+        $redirect  = $this->get_return_url($order);
+
+        $response = wp_remote_post('https://dogpay.info/api/create-payment', [
+            'headers' => [
+                'Content-Type'  => 'application/json',
+                'Authorization' => 'Bearer ' . $api_key,
+            ],
+            'body' => json_encode([
+                'store_id'     => $store_id,
+                'amount'       => $amount,
+                'currency'     => $currency,
+                'order_id'     => $order->get_id(),
+                'redirect_url' => $redirect,
+            ]),
+        ]);
+
+        if (is_wp_error($response)) {
+            wc_add_notice(__('DogPay Error: Unable to connect.', 'dogpay-info-for-woocommerce'), 'error');
+            error_log('[DogPay] WP Error: ' . $response->get_error_message());
+            return ['result' => 'fail'];
+        }
+
+        $body = json_decode(wp_remote_retrieve_body($response), true);
+        if (!isset($body['payment_url'])) {
+            wc_add_notice(__('DogPay Error: Invalid response.', 'dogpay-info-for-woocommerce'), 'error');
+            error_log('[DogPay] Invalid Response: ' . wp_remote_retrieve_body($response));
+            return ['result' => 'fail'];
+        }
+
+        // Set status and return redirect
+        $order->update_status('pending', __('Waiting for DogPay payment.', 'dogpay-info-for-woocommerce'));
+
         return [
             'result'   => 'success',
-            'redirect' => $this->get_return_url($order),
+            'redirect' => $body['payment_url'],
         ];
-    }
-
-    public function is_available() {
-        error_log('[DogPay] is_available check: ' . $this->enabled);
-        return true;
     }
 }

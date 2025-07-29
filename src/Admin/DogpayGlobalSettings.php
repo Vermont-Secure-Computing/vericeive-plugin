@@ -141,10 +141,11 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
 				'title'  => __('Connect to DogPay', 'dogpay-info-for-woocommerce'),
 				'type'   => 'dogpay_custom_markup',
 				'id'     => 'dogpay_setup_wizard',
-				'markup' => '<a href="' . esc_url( \VermountSecureComputing\DogpayInfoForWoocommerce\Helper\DogpayHelper::build_authorization_url() ) . '" class="button button-primary">' .
+				'markup' => '<a href="' . esc_url(admin_url('admin-post.php?action=dogpay_start_auth')) . '" class="button button-primary">' .
 							 esc_html__('Connect to DogPay', 'dogpay-info-for-woocommerce') .
 							 '</a>',
 			],
+			
 
 			'dogpay_connection_status' => [
 				'title'  => __('Connection Status', 'dogpay-info-for-woocommerce'),
