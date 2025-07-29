@@ -1,0 +1,1 @@
+{"version":1,"defects":[],"times":{"DogpayHelperTest::test_build_authorization_url_returns_valid_url_on_success":0.015,"DogpayHelperTest::test_build_authorization_url_returns_hash_on_error":0.012,"DogpayHelperTest::test_webhook_secret_is_saved_if_missing":0.016}}

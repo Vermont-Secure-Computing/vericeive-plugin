@@ -69,14 +69,13 @@ class Init {
             exit;
         });
         
-
-        if (is_admin()) {
-            add_filter('woocommerce_get_settings_pages', function($settings) {
-                require_once __DIR__ . '/Admin/DogpayGlobalSettings.php';
-                $settings[] = new \VermountSecureComputing\DogpayInfoForWoocommerce\Admin\DogpayGlobalSettings();
-                return $settings;
-            });
-        }
+        
+        add_filter('woocommerce_get_settings_pages', function($settings) {
+            require_once __DIR__ . '/Admin/DogpayGlobalSettings.php';
+            $settings[] = new \VermountSecureComputing\DogpayInfoForWoocommerce\Admin\DogpayGlobalSettings();
+            return $settings;
+        });
+        
     }
 
     public static function handle_webhook() {
