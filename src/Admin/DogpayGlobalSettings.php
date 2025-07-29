@@ -22,24 +22,34 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
 
 		// Handle redirect with API key from DogPay
 		if (is_admin() && isset($_GET['page']) && $_GET['page'] === 'dogpay_settings') {
+
+			// Handle success response
 			if (isset($_GET['api_key']) && isset($_GET['store_id'])) {
 				update_option('dogpay_api_key', sanitize_text_field($_GET['api_key']));
 				update_option('dogpay_store_id', sanitize_text_field($_GET['store_id']));
+		
 				add_action('admin_notices', function () {
 					echo '<div class="notice notice-success"><p>' .
 						esc_html__('DogPay connected successfully!', 'dogpay-info-for-woocommerce') .
 						'</p></div>';
 				});
 			}
-
-			if (isset($_GET['error']) && $_GET['error'] === 'missing_key') {
-				add_action('admin_notices', function () {
-					echo '<div class="notice notice-error"><p>' .
-						esc_html__('You need to purchase an API key to connect DogPay.', 'dogpay-info-for-woocommerce') .
-						'</p></div>';
+		
+			// Handle error response
+			if (isset($_GET['error'])) {
+				$error_msg = match ($_GET['error']) {
+					'missing_key'  => __('You need to purchase an API key to connect DogPay.', 'dogpay-info-for-woocommerce'),
+					'login_failed' => __('Login to DogPay failed. Please try again.', 'dogpay-info-for-woocommerce'),
+					default         => __('An unknown error occurred while connecting to DogPay.', 'dogpay-info-for-woocommerce'),
+				};
+		
+				add_action('admin_notices', function () use ($error_msg) {
+					echo '<div class="notice notice-error"><p>' . esc_html($error_msg) . '</p></div>';
 				});
 			}
 		}
+		
+		
 
 	}
 
