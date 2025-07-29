@@ -6,7 +6,7 @@ class DogpayHelper {
 	public static function build_authorization_url(): string {
 		$email         = get_bloginfo('admin_email');
 		$webhook       = home_url('/wp-json/dogpay/v1/webhook');
-		$redirect_url  = admin_url('admin.php?page=dogpay_settings');
+		$redirect_url  = admin_url('admin.php?page=wc-settings&tab=dogpay_settings'); 
 
 		$webhook_secret = get_option('dogpay_webhook_secret');
 		if (empty($webhook_secret)) {
@@ -15,7 +15,7 @@ class DogpayHelper {
 		}
 
 		// Step 1: POST to DogPay
-		$response = wp_remote_post('https://dogpay.info/plugin/start-auth', [
+		$response = wp_remote_post('https://localhost:5173/plugin/start-auth', [
 			'headers' => ['Content-Type' => 'application/json'],
 			'timeout' => 10,
 			'body'    => json_encode([
