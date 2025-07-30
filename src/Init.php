@@ -39,10 +39,15 @@ class Init {
                     '1.0',
                     true
                 );
+        
+                wp_localize_script('dogpay-block-js', 'DogPayBlockData', [
+                    'logoUrl' => plugins_url('assets/images/logo.svg', __DIR__ . '/../dogpay-info-for-woocommerce.php'),
+                ]);
+        
                 error_log('[DogPay] Script enqueued via enqueue_block_assets');
                 error_log('[DogPay] Enqueueing: ' . plugins_url('build/dogpay-block.build.js', __DIR__ . '/../dogpay-info-for-woocommerce.php'));
             }
-        });
+        });        
 
         add_action('woocommerce_api_dogpay_webhook', [self::class, 'handle_webhook']);
 
