@@ -16,6 +16,12 @@ class DogpayWebhookController {
 		if ($secret && $received !== $secret) {
 			return new \WP_REST_Response(['error' => 'Invalid webhook secret'], 403);
 		}
+
+		// Webhook test
+		$data = $request->get_json_params();
+		if (isset($data['test']) && $data['test'] === true) {
+			return new \WP_REST_Response(['success' => true, 'message' => 'Webhook verified'], 200);
+		}
 	
 		// Extract payload
 		$data = $request->get_json_params();

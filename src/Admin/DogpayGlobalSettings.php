@@ -21,7 +21,7 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
 		add_action('woocommerce_admin_field_dogpay_custom_markup', [$this, 'output_custom_markup_field']);
 
 		// Handle redirect with API key from DogPay
-		if (is_admin() && isset($_GET['page']) && $_GET['page'] === 'dogpay_settings') {
+		if (is_admin() && isset($_GET['page'], $_GET['tab']) && $_GET['page'] === 'wc-settings' && $_GET['tab'] === 'dogpay_settings') {
 
 			// Handle success response
 			if (isset($_GET['api_key']) && isset($_GET['store_id'])) {
