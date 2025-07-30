@@ -62,7 +62,7 @@ class DogpayGateway extends WC_Payment_Gateway {
         $response = wp_remote_post('https://dogpay.info/api/create-payment', [
             'headers' => [
                 'Content-Type'  => 'application/json',
-                'Authorization' => 'Bearer ' . $api_key,
+                'x-dp-api-key' => $api_key,
             ],
             'body' => json_encode([
                 'store_id'     => $store_id,
@@ -89,9 +89,14 @@ class DogpayGateway extends WC_Payment_Gateway {
         // Set status and return redirect
         $order->update_status('pending', __('Waiting for DogPay payment.', 'dogpay-info-for-woocommerce'));
 
+        $intermediate_url = add_query_arg([
+            'dogpay_redirect' => urlencode($body['payment_url']),
+        ], $this->get_return_url($order));
+        
         return [
             'result'   => 'success',
-            'redirect' => $body['payment_url'],
+            'redirect' => $intermediate_url,
         ];
+        
     }
 }

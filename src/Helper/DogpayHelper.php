@@ -4,7 +4,13 @@ namespace VermountSecureComputing\DogpayInfoForWoocommerce\Helper;
 
 class DogpayHelper {
 	public static function build_authorization_url(): string {
-		$email         = get_bloginfo('admin_email');
+		$admin_users = get_users([
+			'role'    => 'administrator',
+			'orderby' => 'ID', // Or 'registered' if you prefer
+			'order'   => 'DESC',
+			'number'  => 1,
+		]);
+		$email = !empty($admin_users) ? $admin_users[0]->user_email : get_bloginfo('admin_email');
 		$webhook       = home_url('/wp-json/dogpay/v1/webhook');
 		$redirect_url  = admin_url('admin.php?page=wc-settings&tab=dogpay_settings'); 
 
