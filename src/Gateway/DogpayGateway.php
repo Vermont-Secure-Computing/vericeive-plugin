@@ -59,10 +59,10 @@ class DogpayGateway extends WC_Payment_Gateway {
         $currency  = $order->get_currency();
         $redirect  = $this->get_return_url($order);
 
-        $response = wp_remote_post('https://dogpay.info/api/create-payment', [
+        $response = wp_remote_post('http://localhost:3000/plugin/create-payment', [
             'headers' => [
                 'Content-Type'  => 'application/json',
-                'x-dp-api-key' => $api_key,
+                'x-api-key' => $api_key,
             ],
             'body' => json_encode([
                 'store_id'     => $store_id,
