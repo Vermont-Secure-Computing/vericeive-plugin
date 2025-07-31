@@ -23,9 +23,11 @@ class DogpayGatewayBlockIntegration extends AbstractPaymentMethodType {
     public function get_payment_method_data() {
         return [
             'title' => 'DogPay (Crypto)',
-            'supports' => [],
+            'supports' => [
+                'products' => true,
+            ],
         ];
-    }
+    }    
 }
 
 

@@ -68,7 +68,7 @@ class DogpayGateway extends WC_Payment_Gateway {
                 'store_id'     => $store_id,
                 'amount'       => $amount,
                 'currency'     => $currency,
-                'order_id'     => $order->get_id(),
+                'order_id'     => (string) $order->get_id(),
                 'redirect_url' => $redirect,
             ]),
         ]);
