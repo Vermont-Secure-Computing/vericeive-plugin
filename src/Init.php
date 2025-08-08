@@ -8,6 +8,15 @@ use VermountSecureComputing\DogpayInfoForWoocommerce\Gateway\DogpayGateway;
 
 class Init {
     public static function register() {
+
+        add_action('init', function () {
+            load_plugin_textdomain(
+                'dogpay-info-for-woocommerce',
+                false,
+                dirname(plugin_basename(__DIR__ . '/../dogpay-info-for-woocommerce.php')) . '/languages'
+            );
+        });
+
         // Classic gateway
         add_filter('woocommerce_payment_gateways', function ($gateways) {
             error_log('[DogPay] Registering classic gateway: ' . DogpayGateway::class);
@@ -30,34 +39,40 @@ class Init {
         });
 
         // JavaScript registration (enqueue only on checkout)
-        add_action('enqueue_block_assets', function () {
-            if (is_checkout()) {
-                wp_enqueue_script(
-                    'dogpay-block-js',
-                    plugins_url('build/dogpay-block.build.js', __DIR__ . '/../dogpay-info-for-woocommerce.php'),
-                    ['wp-element', 'wc-blocks-checkout'],
-                    '1.0',
-                    true
-                );
+        // add_action('woocommerce_blocks_enqueue_checkout_block_scripts', function () {
+        //     wp_enqueue_script(
+        //         'dogpay-block-js',
+        //         plugins_url('build/dogpay-block.build.js', __DIR__ . '/../dogpay-info-for-woocommerce.php'),
+        //         [
+        //             'wp-element',
+        //             'wp-i18n',
+        //             'wp-html-entities',
+        //             'wc-blocks-checkout',
+        //             'wc-settings',
+        //             'wp-hooks',
+        //             'wp-data',
+        //         ],
+        //         filemtime(plugin_dir_path(__DIR__ . '/../dogpay-info-for-woocommerce.php') . 'build/dogpay-block.build.js'),
+        //         true
+        //     );
         
-                wp_localize_script('dogpay-block-js', 'DogPayBlockData', [
-                    'logoUrl' => plugins_url('assets/images/logo.svg', __DIR__ . '/../dogpay-info-for-woocommerce.php'),
-                ]);
+        //     wp_localize_script('dogpay-block-js', 'DogPayBlockData', [
+        //         'logoUrl' => plugins_url('assets/images/logo.svg', __DIR__ . '/../dogpay-info-for-woocommerce.php'),
+        //     ]);
         
-                error_log('[DogPay] Script enqueued via enqueue_block_assets');
-                error_log('[DogPay] Enqueueing: ' . plugins_url('build/dogpay-block.build.js', __DIR__ . '/../dogpay-info-for-woocommerce.php'));
-            }
-        });        
+        //     error_log('[DogPay] Enqueued JS on woocommerce_blocks_enqueue_checkout_block_scripts');
+        // }, 20);
+               
 
         add_action('woocommerce_api_dogpay_webhook', [self::class, 'handle_webhook']);
 
         // Use type="module"
-        add_filter('script_loader_tag', function ($tag, $handle) {
-            if ('dogpay-block-js' === $handle) {
-                return str_replace('<script ', '<script type="module" ', $tag);
-            }
-            return $tag;
-        }, 10, 2);
+        // add_filter('script_loader_tag', function ($tag, $handle) {
+        //     if ('dogpay-block-js' === $handle) {
+        //         return str_replace('<script ', '<script type="module" ', $tag);
+        //     }
+        //     return $tag;
+        // }, 10, 2);
 
         add_action('rest_api_init', function () {
             require_once __DIR__ . '/Controller/DogpayWebhookController.php';
@@ -67,6 +82,7 @@ class Init {
                 'permission_callback' => '__return_true',
             ]);
         });
+
         
         add_action('admin_post_dogpay_start_auth', function () {
             $auth_url = \VermountSecureComputing\DogpayInfoForWoocommerce\Helper\DogpayHelper::build_authorization_url();
@@ -80,11 +96,63 @@ class Init {
                 echo "<script>window.location.href = '{$target}';</script>";
             }
         });
+
+        add_action('woocommerce_order_details_after_order_table', function($order) {
+            // Only show if this is a DogPay order
+            if ($order->get_payment_method() !== 'dogpay') {
+                return;
+            }
+        
+            $txid     = $order->get_meta('_dogpay_txid');
+            $amount   = $order->get_meta('_dogpay_received_amount');
+            $currency = $order->get_meta('_dogpay_coin');
+        
+            if (!$txid || !$amount || !$currency) {
+                return; // Don't show if missing
+            }
+        
+            echo '<section class="woocommerce-order-details dogpay-order-details" style="margin-top:2em">';
+            echo '<h2>DogPay Transaction Details</h2>';
+            echo '<ul class="woocommerce-order-overview woocommerce-thankyou-order-details order_details">';
+            echo '<li class="order">Transaction ID: <strong style="word-break: break-all;">' . esc_html($txid) . '</strong></li>';
+            echo '<li class="order">Amount Received: <strong>' . esc_html($amount) . ' ' . esc_html($currency) . '</strong></li>';
+            echo '</ul>';
+            echo '</section>';
+        });
+
+        add_filter('woocommerce_checkout_update_order_id', function ($order_id) {
+            if (!$order_id) return 0;
+        
+            $order = wc_get_order($order_id);
+            if ($order && $order->get_status() === 'pending') {
+                $txid = $order->get_meta('_dogpay_txid');
+                if (!empty($txid)) {
+                    error_log("[DogPay] Forcing new order creation because order #{$order_id} already has TXID: {$txid}");
+                    return 0; // Forces WC to create new order
+                }
+            }
+        
+            return $order_id;
+        });
         
         add_filter('woocommerce_get_settings_pages', function($settings) {
             require_once __DIR__ . '/Admin/DogpayGlobalSettings.php';
             $settings[] = new \VermountSecureComputing\DogpayInfoForWoocommerce\Admin\DogpayGlobalSettings();
             return $settings;
+        });
+
+        add_action('woocommerce_admin_order_data_after_order_details', function($order) {
+            $txid     = $order->get_meta('_dogpay_txid');
+            $amount   = $order->get_meta('_dogpay_received_amount');
+            $currency = $order->get_meta('_dogpay_coin');
+        
+            if ($txid && $amount && $currency) {
+                echo '<div class="order_data_column">';
+                echo '<h4>DogPay Transaction</h4>';
+                echo '<p><strong>TXID:</strong> ' . esc_html($txid) . '</p>';
+                echo '<p><strong>Amount:</strong> ' . esc_html($amount . ' ' . $currency) . '</p>';
+                echo '</div>';
+            }
         });
         
     }

@@ -17,33 +17,53 @@ class DogpayWebhookController {
 			return new \WP_REST_Response(['error' => 'Invalid webhook secret'], 403);
 		}
 
-		// Webhook test
+		// Parse JSON payload
 		$data = $request->get_json_params();
+
+		// TEST HANDLER
 		if (isset($data['test']) && $data['test'] === true) {
-			return new \WP_REST_Response(['success' => true, 'message' => 'Webhook verified'], 200);
+			return new \WP_REST_Response([
+				'success' => true,
+				'message' => 'Webhook verified'
+			], 200);
 		}
 	
-		// Extract payload
-		$data = $request->get_json_params();
+		// Parse JSON payload
+		$data     = $request->get_json_params();
+		$order_id = isset($data['order_id']) ? intval($data['order_id']) : 0;
+		$status   = isset($data['status']) ? sanitize_text_field($data['status']) : '';
+		$txid     = isset($data['txid']) ? sanitize_text_field($data['txid']) : '';
+		$amount   = isset($data['amountPaid']) ? sanitize_text_field($data['amountPaid']) : '';
+		$currency = isset($data['currency']) ? sanitize_text_field($data['currency']) : '';
 	
-		if (!isset($data['order_id']) || !isset($data['status'])) {
+		if (!$order_id || !$status) {
 			return new \WP_REST_Response(['error' => 'Missing order_id or status'], 400);
 		}
-	
-		$order_id = intval($data['order_id']);
-		$status   = sanitize_text_field($data['status']); // e.g. "confirmed", "expired", etc.
 	
 		$order = wc_get_order($order_id);
 		if (!$order) {
 			return new \WP_REST_Response(['error' => 'Order not found'], 404);
 		}
+
+		if ($order->get_status() === 'pending') {
+			$order->update_status('on-hold', 'DogPay: TXID received, awaiting blockchain confirmation.');
+		}		
 	
-		// Process status
+		// Save transaction info if available
+		if ($txid && $amount && $currency) {
+			$order->update_meta_data('_dogpay_txid', $txid);
+			$order->update_meta_data('_dogpay_received_amount', $amount);
+			$order->update_meta_data('_dogpay_coin', $currency);
+			$order->add_order_note("DogPay webhook: Received $amount $currency\nTXID: $txid");
+			$order->save();
+		}
+	
+		// Handle status
 		switch ($status) {
 			case 'confirmed':
 			case 'paid':
-				if ($order->get_status() === 'pending') {
-					$order->payment_complete(); // sets status to 'processing' or 'completed'
+				if (in_array($order->get_status(), ['pending', 'on-hold'], true)) {
+					$order->payment_complete();
 					$order->add_order_note('DogPay: Payment confirmed via webhook.');
 				}
 				break;
@@ -67,6 +87,5 @@ class DogpayWebhookController {
 		}
 	
 		return new \WP_REST_Response(['success' => true], 200);
-	}
-	
+	}	
 }

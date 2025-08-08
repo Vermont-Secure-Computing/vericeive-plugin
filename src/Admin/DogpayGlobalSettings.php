@@ -37,11 +37,17 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
 		
 			// Handle error response
 			if (isset($_GET['error'])) {
-				$error_msg = match ($_GET['error']) {
-					'missing_key'  => __('You need to purchase an API key to connect DogPay.', 'dogpay-info-for-woocommerce'),
-					'login_failed' => __('Login to DogPay failed. Please try again.', 'dogpay-info-for-woocommerce'),
-					default         => __('An unknown error occurred while connecting to DogPay.', 'dogpay-info-for-woocommerce'),
-				};
+				switch ($_GET['error']) {
+					case 'missing_key':
+						$error_msg = __('You need to purchase an API key to connect DogPay.', 'dogpay-info-for-woocommerce');
+						break;
+					case 'login_failed':
+						$error_msg = __('Login to DogPay failed. Please try again.', 'dogpay-info-for-woocommerce');
+						break;
+					default:
+						$error_msg = __('An unknown error occurred while connecting to DogPay.', 'dogpay-info-for-woocommerce');
+						break;
+				}				
 		
 				add_action('admin_notices', function () use ($error_msg) {
 					echo '<div class="notice notice-error"><p>' . esc_html($error_msg) . '</p></div>';

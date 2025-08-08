@@ -21,7 +21,7 @@ class DogpayHelper {
 		}
 
 		// Step 1: POST to DogPay
-		$response = wp_remote_post('http://localhost:3000/plugin/start-auth', [
+		$response = wp_remote_post('https://dogpay.mom/plugin/start-auth', [
 			'headers' => ['Content-Type' => 'application/json'],
 			'timeout' => 10,
 			'body'    => json_encode([

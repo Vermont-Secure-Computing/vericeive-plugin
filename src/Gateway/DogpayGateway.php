@@ -43,12 +43,15 @@ class DogpayGateway extends WC_Payment_Gateway {
     }
 
     public function is_available() {
-        $enabled   = get_option('dogpay_api_key') && get_option('dogpay_store_id');
-        $log_debug = "[DogPay] is_available: " . ($enabled ? "true" : "false");
-        error_log($log_debug);
-
-        return $this->enabled === 'yes' && $enabled;
+        $enabled = $this->enabled === 'yes';
+        $has_config = get_option('dogpay_api_key') && get_option('dogpay_store_id');
+        $available = $enabled && $has_config;
+    
+        error_log('[DogPay] is_available: ' . ($available ? 'true' : 'false'));
+    
+        return $available;
     }
+    
 
     public function process_payment($order_id) {
         $order = wc_get_order($order_id);
@@ -59,7 +62,7 @@ class DogpayGateway extends WC_Payment_Gateway {
         $currency  = $order->get_currency();
         $redirect  = $this->get_return_url($order);
 
-        $response = wp_remote_post('http://localhost:3000/plugin/create-payment', [
+        $response = wp_remote_post('https://dogpay.mom/plugin/create-payment', [
             'headers' => [
                 'Content-Type'  => 'application/json',
                 'x-api-key' => $api_key,
