@@ -8,7 +8,7 @@ class DogpayGatewayBlockIntegration extends AbstractPaymentMethodType {
     protected $name = 'dogpay'; // must match your gateway ID
 
     public function initialize() {
-        error_log('[DogPay] Block integration initialized.');
+        // error_log('[DogPay] Block integration initialized.');
     
         // Resolve plugin root & main file from /src/Blocks
         $plugin_root = dirname(__DIR__, 2); // /wp-content/plugins/dogpay-info-for-woocommerce
@@ -46,7 +46,7 @@ class DogpayGatewayBlockIntegration extends AbstractPaymentMethodType {
         if ( function_exists('wc') && wc()->payment_gateways() ) {
             $gateways = wc()->payment_gateways()->get_available_payment_gateways();
             $active = isset($gateways['dogpay']) && $gateways['dogpay']->is_available();
-            error_log('[DogPay] blocks is_active via gateways: ' . ($active ? 'yes' : 'no'));
+            // error_log('[DogPay] blocks is_active via gateways: ' . ($active ? 'yes' : 'no'));
             return $active;
         }
         error_log('[DogPay] blocks is_active: gateways not ready');

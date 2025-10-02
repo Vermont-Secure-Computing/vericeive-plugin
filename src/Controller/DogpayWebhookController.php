@@ -63,8 +63,15 @@ class DogpayWebhookController {
 			case 'confirmed':
 			case 'paid':
 				if (in_array($order->get_status(), ['pending', 'on-hold'], true)) {
-					$order->payment_complete();
-					$order->add_order_note('DogPay: Payment confirmed via webhook.');
+					if ($order->needs_processing()) {
+						$order->set_transaction_id($txid ?: '');
+						$order->payment_complete();
+						$order->update_status('processing', 'DogPay: Payment confirmed via webhook (physical product).');
+					} else {
+						$order->set_transaction_id($txid ?: '');
+						$order->payment_complete();
+						$order->update_status('completed', 'DogPay: Payment confirmed via webhook (digital product).');
+					}
 				}
 				break;
 	

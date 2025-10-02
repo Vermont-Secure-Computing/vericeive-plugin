@@ -3,223 +3,248 @@
 namespace VermountSecureComputing\DogpayInfoForWoocommerce\Admin;
 
 if (!defined('ABSPATH')) {
-	exit;
+    exit;
 }
 
-/**
- * Adds a "DogPay Settings" tab under WooCommerce > Settings.
- */
 class DogpayGlobalSettings extends \WC_Settings_Page {
 
-	public function __construct() {
-		$this->id    = 'dogpay_settings';
-		$this->label = __('DogPay Settings', 'dogpay-info-for-woocommerce');
+    public function __construct() {
+        $this->id    = 'dogpay_settings';
+        $this->label = __('DogPay Settings', 'dogpay-info-for-woocommerce');
 
-		parent::__construct();
+        parent::__construct();
 
-		// Register our custom field type for raw HTML markup.
-		add_action('woocommerce_admin_field_dogpay_custom_markup', [$this, 'output_custom_markup_field']);
+        add_action('woocommerce_admin_field_dogpay_custom_markup', [$this, 'output_custom_markup_field']);
+        add_action('admin_init', [$this, 'maybe_handle_connect_return']);
+        add_action('admin_notices', [$this, 'maybe_show_test_notice']);
+    }
 
-		// Handle redirect with API key from DogPay
-		if (is_admin() && isset($_GET['page'], $_GET['tab']) && $_GET['page'] === 'wc-settings' && $_GET['tab'] === 'dogpay_settings') {
+    public function maybe_handle_connect_return(): void {
+        if (!is_admin()) return;
+        if (!isset($_GET['page'], $_GET['tab']) ||
+            $_GET['page'] !== 'wc-settings' ||
+            $_GET['tab'] !== 'dogpay_settings') {
+            return;
+        }
 
-			// Handle success response
-			if (isset($_GET['api_key']) && isset($_GET['store_id'])) {
-				update_option('dogpay_api_key', sanitize_text_field($_GET['api_key']));
-				update_option('dogpay_store_id', sanitize_text_field($_GET['store_id']));
-		
-				add_action('admin_notices', function () {
-					echo '<div class="notice notice-success"><p>' .
-						esc_html__('DogPay connected successfully!', 'dogpay-info-for-woocommerce') .
-						'</p></div>';
-				});
-			}
-		
-			// Handle error response
-			if (isset($_GET['error'])) {
-				switch ($_GET['error']) {
-					case 'missing_key':
-						$error_msg = __('You need to purchase an API key to connect DogPay.', 'dogpay-info-for-woocommerce');
-						break;
-					case 'login_failed':
-						$error_msg = __('Login to DogPay failed. Please try again.', 'dogpay-info-for-woocommerce');
-						break;
-					default:
-						$error_msg = __('An unknown error occurred while connecting to DogPay.', 'dogpay-info-for-woocommerce');
-						break;
-				}				
-		
-				add_action('admin_notices', function () use ($error_msg) {
-					echo '<div class="notice notice-error"><p>' . esc_html($error_msg) . '</p></div>';
-				});
-			}
-		}
-		
-		
+        if (isset($_GET['api_key'], $_GET['store_id'], $_GET['_wpnonce'])) {
+            if (wp_verify_nonce($_GET['_wpnonce'], 'dogpay_connect_return')) {
+                update_option('dogpay_api_key', sanitize_text_field($_GET['api_key']), true);
+                update_option('dogpay_store_id', sanitize_text_field($_GET['store_id']), true);
+                update_option('dogpay_connection_verified', 1, true);
+                update_option('dogpay_webhook_verified', 1, true);
 
-	}
+                add_action('admin_notices', fn() =>
+                    print '<div class="notice notice-success"><p>' .
+                        esc_html__('DogPay connected successfully!', 'dogpay-info-for-woocommerce') .
+                    '</p></div>'
+                );
+            }
+        }
+    }
 
-	/**
-	 * Output the page.
-	 */
-	public function output(): void {
-		\WC_Admin_Settings::output_fields($this->get_settings());
-	}
+    public function output(): void {
+        \WC_Admin_Settings::output_fields($this->get_settings());
+    }
 
-	/**
-	 * Save settings.
-	 */
-	public function save(): void {
-		// Save manually entered webhook secret
-		if (isset($_POST['dogpay_webhook_secret'])) {
-			$manual_secret = trim(sanitize_text_field($_POST['dogpay_webhook_secret']));
-			if (!empty($manual_secret)) {
-				update_option('dogpay_manual_webhook_secret', $manual_secret);
-				update_option('dogpay_webhook_secret', $manual_secret);
-			}
-		}
+    public function save(): void {
+        \WC_Admin_Settings::save_fields($this->get_settings());
+    }
 
-		// Auto-generate secret if none exists
-		if (empty(get_option('dogpay_webhook_secret'))) {
-			$generated = bin2hex(random_bytes(16));
-			update_option('dogpay_webhook_secret', $generated);
-		}
+    public static function handle_test_connection() {
+        error_log(">>> handle_test_connection fired");
+        wp_die(">>> handle_test_connection fired (debug stop)");
 
-		// Proceed with regular WooCommerce save
-		\WC_Admin_Settings::save_fields($this->get_settings());
-	}
+        check_admin_referer('dogpay_test_connection_action', '_wpnonce');
 
-	/**
-	 * Return settings array for the (only) section.
-	 */
-	public function get_settings($current_section = ''): array {
-		$webhook_secret = get_option('dogpay_webhook_secret');
-		$is_webhook_configured = !empty($webhook_secret);
+        $api_key        = get_option('dogpay_api_key', '');
+        $store_id       = get_option('dogpay_store_id', '');
+        $webhook_secret = get_option('dogpay_webhook_secret', '');
+        $server_url     = untrailingslashit(get_option('dogpay_server_url', ''));
 
-		$webhook_status = $is_webhook_configured
-			? '<mark style="color: green; font-weight: bold;">' . esc_html__('Webhook configured', 'dogpay-info-for-woocommerce') . '</mark>'
-			: '<mark style="color: red; font-weight: bold;">' . esc_html__('Webhook not configured', 'dogpay-info-for-woocommerce') . '</mark>';
-		$is_connected = get_option('dogpay_api_key') && get_option('dogpay_store_id');
-			$connection_status = $is_connected
-				? '<mark style="color: green; font-weight: bold;">' . esc_html__('Connected', 'dogpay-info-for-woocommerce') . '</mark>'
-				: '<mark style="color: red; font-weight: bold;">' . esc_html__('Not Connected', 'dogpay-info-for-woocommerce') . '</mark>';
+        $test = 'failed';
 
-		$manual_secret = get_option('dogpay_manual_webhook_secret', '');
-		$auto_secret   = get_option('dogpay_webhook_secret', '');
-		
-		$webhook_secret_field_value = $manual_secret ?: '';
-		return [
-			// Connection section.
-			'dogpay_title_connection' => [
-				'title' => __('DogPay Connection', 'dogpay-info-for-woocommerce'),
-				'type'  => 'title',
-				'desc'  => __('Configure how WooCommerce talks to your DogPay server.', 'dogpay-info-for-woocommerce'),
-				'id'    => 'dogpay_connection_section',
-			],
+        if ($api_key && $store_id && $webhook_secret && $server_url) {
+            $response = wp_remote_post($server_url . '/plugin/test-connection', [
+                'headers' => [
+                    'Content-Type' => 'application/json',
+                    'x-api-key'    => $api_key,
+                ],
+                'body'    => wp_json_encode([
+                    'webhookSecret' => $webhook_secret,
+                ]),
+                'timeout' => 15,
+            ]);
 
-			'dogpay_server_url' => [
-				'title'       => __('DogPay Server URL', 'dogpay-info-for-woocommerce'),
-				'type'        => 'text',
-				'id'          => 'dogpay_server_url',
-				'default'     => '',
-				'placeholder' => 'https://dogpay.info',
-				'desc'        => __('The base URL of DogPay server.', 'dogpay-info-for-woocommerce'),
-				'desc_tip'    => true,
-			],
+            if (!is_wp_error($response) && wp_remote_retrieve_response_code($response) === 200) {
+                update_option('dogpay_connection_verified', 1, true);
+                update_option('dogpay_webhook_verified', 1, true);
+                $test = 'success';
+            }
+        } else {
+            $test = 'missing';
+        }
 
-			'dogpay_api_key' => [
-				'title'       => __('API Key', 'dogpay-info-for-woocommerce'),
-				'type'        => 'text',
-				'id'          => 'dogpay_api_key',
-				'default'     => '',
-				'desc'        => __('Paste your DogPay API key here.', 'dogpay-info-for-woocommerce'),
-				'desc_tip'    => true,
-			],
+        wp_safe_redirect(add_query_arg([
+            'page'       => 'wc-settings',
+            'tab'        => 'dogpay_settings',
+            'dogpay_test'=> $test,
+        ], admin_url('admin.php')));
+        exit;
+    }
 
-			'dogpay_store_id' => [
-				'title'  => __('Store ID', 'dogpay-info-for-woocommerce'),
-				'type'   => 'dogpay_custom_markup',
-				'id'     => 'dogpay_store_id',
-				'markup' => esc_html(get_option('dogpay_store_id', '—')),
-			],
+    public function maybe_show_test_notice(): void {
+        if (!isset($_GET['page'], $_GET['tab']) ||
+            $_GET['page'] !== 'wc-settings' ||
+            $_GET['tab'] !== 'dogpay_settings') {
+            return;
+        }
 
-			'dogpay_wizard' => [
-				'title'  => __('Connect to DogPay', 'dogpay-info-for-woocommerce'),
-				'type'   => 'dogpay_custom_markup',
-				'id'     => 'dogpay_setup_wizard',
-				'markup' => '<a href="' . esc_url(admin_url('admin-post.php?action=dogpay_start_auth')) . '" class="button button-primary">' .
-							 esc_html__('Connect to DogPay', 'dogpay-info-for-woocommerce') .
-							 '</a>',
-			],
-			
+        if (isset($_GET['dogpay_test'])) {
+            $status = sanitize_text_field($_GET['dogpay_test']);
+            $messages = [
+                'success' => ['notice-success', __('DogPay connection tested successfully! Connection and webhook are configured.', 'dogpay-info-for-woocommerce')],
+                'failed'  => ['notice-error',   __('DogPay connection test failed. Check your settings.', 'dogpay-info-for-woocommerce')],
+                'missing' => ['notice-warning', __('DogPay settings are incomplete.', 'dogpay-info-for-woocommerce')],
+            ];
+            if (isset($messages[$status])) {
+                [$class, $msg] = $messages[$status];
+                echo '<div class="notice ' . esc_attr($class) . '"><p>' . esc_html($msg) . '</p></div>';
+            }
+        }
+    }
 
-			'dogpay_connection_status' => [
-				'title'  => __('Connection Status', 'dogpay-info-for-woocommerce'),
-				'type'   => 'dogpay_custom_markup',
-				'id'     => 'dogpay_connection_status',
-				'markup' => $connection_status,
-			],
-			
-			'dogpay_webhook_secret' => [
-				'title'    => __('Webhook Secret (optional)', 'dogpay-info-for-woocommerce'),
-				'type'     => 'text',
-				'id'       => 'dogpay_webhook_secret',
-				'default'  => $webhook_secret_field_value,
-				'desc'     => $manual_secret
-					? __('This is your manually entered secret.', 'dogpay-info-for-woocommerce')
-					: __('If left empty, a webhook will be created automatically on save. Only fill out if you know the webhook secret and the webhook was created manually on DogPay Server.', 'dogpay-info-for-woocommerce'),
-			],
+    public function get_settings($current_section = ''): array {
+        $server_url     = get_option('dogpay_server_url', '');
+        $api_key        = get_option('dogpay_api_key', '');
+        $store_id       = get_option('dogpay_store_id', '');
+        $webhook_secret = get_option('dogpay_webhook_secret', '');
 
-			'dogpay_webhook_status' => [
-				'title'  => __('Webhook Status', 'dogpay-info-for-woocommerce'),
-				'type'   => 'dogpay_custom_markup',
-				'id'     => 'dogpay_webhook_status',
-				'markup' => $webhook_status,
-			],
-			
-			
+        $connection_verified = (bool) get_option('dogpay_connection_verified', false);
+        $webhook_verified    = (bool) get_option('dogpay_webhook_verified', false);
 
-			'dogpay_sectionend_connection' => [
-				'type' => 'sectionend',
-				'id'   => 'dogpay_connection_section',
-			],
+        $connection_status = $connection_verified
+            ? '<mark style="color:green;font-weight:bold;">Connected</mark>'
+            : '<mark style="color:red;font-weight:bold;">Not Connected</mark>';
 
-			// General section.
-			'dogpay_title_general' => [
-				'title' => __('General', 'dogpay-info-for-woocommerce'),
-				'type'  => 'title',
-				'id'    => 'dogpay_general_section',
-			],
+        $webhook_status = $webhook_verified
+            ? '<mark style="color:green;font-weight:bold;">Webhook OK</mark>'
+            : '<mark style="color:red;font-weight:bold;">Webhook not set</mark>';
 
-			'dogpay_debug' => [
-				'title'   => __('Debug Log', 'dogpay-info-for-woocommerce'),
-				'type'    => 'checkbox',
-				'id'      => 'dogpay_debug',
-				'default' => 'no',
-				'desc'    => __('Enable DogPay debug logging to WooCommerce logs.', 'dogpay-info-for-woocommerce'),
-			],
+        $webhook_endpoint = home_url('/?wc-api=dogpay_webhook');
 
-			'dogpay_sectionend_general' => [
-				'type' => 'sectionend',
-				'id'   => 'dogpay_general_section',
-			],
-		];
-	}
+        $connect_url = add_query_arg(
+            ['_wpnonce' => wp_create_nonce('dogpay_connect_return')],
+            admin_url('admin-post.php?action=dogpay_start_auth')
+        );
 
-	/**
-	 * Renders custom HTML fields.
-	 */
-	public function output_custom_markup_field($value) {
-		echo '<tr valign="top">';
-		if (!empty($value['title'])) {
-			echo '<th scope="row" class="titledesc">' . esc_html($value['title']) . '</th>';
-		} else {
-			echo '<th scope="row" class="titledesc">&nbsp;</th>';
-		}
+        return [
+            'dogpay_title_connection' => [
+                'title' => __('DogPay Connection', 'dogpay-info-for-woocommerce'),
+                'type'  => 'title',
+                'id'    => 'dogpay_connection_section',
+            ],
 
-		echo '<td class="forminp" id="' . esc_attr($value['id']) . '">';
-		echo wp_kses_post($value['markup']);
-		echo '</td>';
-		echo '</tr>';
-	}
+            'dogpay_server_url' => [
+                'title'       => __('DogPay Server URL', 'dogpay-info-for-woocommerce'),
+                'type'        => 'text',
+                'id'          => 'dogpay_server_url',
+                'default'     => $server_url,
+                'placeholder' => 'http://localhost:3000',
+            ],
+
+            'dogpay_api_key' => [
+                'title'   => __('API Key', 'dogpay-info-for-woocommerce'),
+                'type'    => 'text',
+                'id'      => 'dogpay_api_key',
+                'default' => $api_key,
+            ],
+
+            'dogpay_store_id' => [
+                'title'   => __('Store ID', 'dogpay-info-for-woocommerce'),
+                'type'    => 'text',
+                'id'      => 'dogpay_store_id',
+                'default' => $store_id,
+            ],
+
+            'dogpay_webhook_secret' => [
+                'title'   => __('Webhook Secret', 'dogpay-info-for-woocommerce'),
+                'type'    => 'text',
+                'id'      => 'dogpay_webhook_secret',
+                'default' => $webhook_secret,
+            ],
+
+            'dogpay_test_connection' => [
+                'title'  => __('Test Connection', 'dogpay-info-for-woocommerce'),
+                'type'   => 'dogpay_custom_markup',
+                'id'     => 'dogpay_test_connection',
+                'markup' => '
+                        <form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">
+                            <input type="hidden" name="action" value="dogpay_test_connection">
+                            ' . wp_nonce_field('dogpay_test_connection_action', '_wpnonce', true, false) . '
+                            <button type="submit" class="button button-primary">' .
+                                esc_html__('Test Connection', 'dogpay-info-for-woocommerce') .
+                            '</button>
+                        </form>',
+            ],
+
+            'dogpay_wizard' => [
+                'title'  => __('Connect to DogPay', 'dogpay-info-for-woocommerce'),
+                'type'   => 'dogpay_custom_markup',
+                'id'     => 'dogpay_setup_wizard',
+                'markup' => '<a href="' . esc_url($connect_url) . '" class="button button-primary">' .
+                                esc_html__('Connect to DogPay', 'dogpay-info-for-woocommerce') .
+                            '</a>',
+            ],
+
+            'dogpay_connection_status' => [
+                'title'  => __('Connection Status', 'dogpay-info-for-woocommerce'),
+                'type'   => 'dogpay_custom_markup',
+                'id'     => 'dogpay_connection_status',
+                'markup' => $connection_status,
+            ],
+
+            'dogpay_webhook_status' => [
+                'title'  => __('Webhook Status', 'dogpay-info-for-woocommerce'),
+                'type'   => 'dogpay_custom_markup',
+                'id'     => 'dogpay_webhook_status',
+                'markup' => $webhook_status .
+                    '<div><strong>Endpoint:</strong> <code>' . esc_html($webhook_endpoint) . '</code></div>',
+            ],
+
+            'dogpay_sectionend_connection' => [
+                'type' => 'sectionend',
+                'id'   => 'dogpay_connection_section',
+            ],
+
+            'dogpay_title_general' => [
+                'title' => __('General', 'dogpay-info-for-woocommerce'),
+                'type'  => 'title',
+                'id'    => 'dogpay_general_section',
+            ],
+
+            'dogpay_debug' => [
+                'title'   => __('Enable Debug Logging', 'dogpay-info-for-woocommerce'),
+                'type'    => 'checkbox',
+                'id'      => 'dogpay_debug',
+                'default' => 'no',
+            ],
+
+            'dogpay_sectionend_general' => [
+                'type' => 'sectionend',
+                'id'   => 'dogpay_general_section',
+            ],
+        ];
+    }
+
+    public function output_custom_markup_field($value) {
+        echo '<tr valign="top">';
+        echo '<th scope="row" class="titledesc">' .
+            (!empty($value['title']) ? esc_html($value['title']) : '&nbsp;') .
+            '</th>';
+        echo '<td class="forminp" id="' . esc_attr($value['id']) . '">';
+        echo $value['markup'];
+        echo '</td>';
+        echo '</tr>';
+    }
 }

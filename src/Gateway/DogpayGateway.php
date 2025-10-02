@@ -47,7 +47,7 @@ class DogpayGateway extends WC_Payment_Gateway {
         $has_config = get_option('dogpay_api_key') && get_option('dogpay_store_id');
         $available = $enabled && $has_config;
     
-        error_log('[DogPay] is_available: ' . ($available ? 'true' : 'false'));
+        // error_log('[DogPay] is_available: ' . ($available ? 'true' : 'false'));
     
         return $available;
     }
@@ -62,7 +62,7 @@ class DogpayGateway extends WC_Payment_Gateway {
         $currency  = $order->get_currency();
         $redirect  = $this->get_return_url($order);
 
-        $response = wp_remote_post('https://dogpay.mom/plugin/create-payment', [
+        $response = wp_remote_post('http://localhost:3000/plugin/create-payment', [
             'headers' => [
                 'Content-Type'  => 'application/json',
                 'x-api-key' => $api_key,
@@ -91,6 +91,10 @@ class DogpayGateway extends WC_Payment_Gateway {
 
         // Set status and return redirect
         $order->update_status('pending', __('Waiting for DogPay payment.', 'dogpay-info-for-woocommerce'));
+
+        // Add a front-end notice for the customer
+        wc_add_notice(__('You will now be redirected to DogPay to complete your payment.', 'dogpay-info-for-woocommerce'), 'notice');
+
 
         $intermediate_url = add_query_arg([
             'dogpay_redirect' => urlencode($body['payment_url']),

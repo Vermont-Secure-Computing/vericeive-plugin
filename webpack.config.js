@@ -1,10 +1,12 @@
 const path = require('path');
 
 module.exports = {
-  entry: './assets/js/dogpay-block.js',
+  entry: {
+    'dogpay-block': './assets/js/dogpay-block.js',
+  },
   output: {
     path: path.resolve(__dirname, 'build'),
-    filename: 'dogpay-block.build.js',
+    filename: '[name].build.js', // will produce dogpay-block.build.js & dogpay-admin.build.js
     libraryTarget: 'this',
   },
   module: {
