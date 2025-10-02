@@ -65,8 +65,10 @@ class Init {
 
         // Hook "Test Connection" handler globally
         add_action('admin_post_dogpay_test_connection', function () {
-            require_once __DIR__ . '/Admin/DogpayGlobalSettings.php';
-            \VermountSecureComputing\DogpayInfoForWoocommerce\Admin\DogpayGlobalSettings::handle_test_connection();
+            if ( ! class_exists(\VermountSecureComputing\DogpayInfoForWoocommerce\Admin\DogpayHandlers::class) ) {
+                require_once __DIR__ . '/Admin/DogpayGlobalSettings.php';
+            }
+            \VermountSecureComputing\DogpayInfoForWoocommerce\Admin\DogpayHandlers::handle_test_connection();
         });
     }
 

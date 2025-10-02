@@ -6,6 +6,56 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+class DogpayHandlers {
+    public static function handle_test_connection() {
+        error_log(">>> handle_test_connection fired");
+        if ( ! current_user_can('manage_woocommerce') ) {
+            wp_die('Forbidden', 403);
+        }
+
+        check_admin_referer('dogpay_test_connection_action', '_wpnonce_dogpay');
+
+        $api_key        = get_option('dogpay_api_key', '');
+        $store_id       = get_option('dogpay_store_id', '');
+        $webhook_secret = get_option('dogpay_webhook_secret', '');
+        $server_url     = untrailingslashit(get_option('dogpay_server_url', ''));
+
+        $test = 'failed';
+
+        if ($api_key && $store_id && $webhook_secret && $server_url) {
+            $response = wp_remote_post($server_url . '/plugin/test-connection', [
+                'headers' => [
+                    'Content-Type' => 'application/json',
+                    'x-api-key'    => $api_key,
+                ],
+                'body'    => wp_json_encode([
+                    'webhookSecret' => $webhook_secret,
+                ]),
+                'timeout' => 15,
+            ]);
+
+            if (!is_wp_error($response) && wp_remote_retrieve_response_code($response) === 200) {
+                update_option('dogpay_connection_verified', 1, true);
+                update_option('dogpay_webhook_verified', 1, true);
+                $test = 'success';
+            }
+        } else {
+            $test = 'missing';
+        }
+
+        wp_safe_redirect(add_query_arg([
+            'page'       => 'wc-settings',
+            'tab'        => 'dogpay_settings',
+            'dogpay_test'=> $test,
+        ], admin_url('admin.php')));
+        exit;
+    }
+}
+
+if ( ! class_exists('WC_Settings_Page') ) {
+    return;
+}
+
 class DogpayGlobalSettings extends \WC_Settings_Page {
 
     public function __construct() {
@@ -51,47 +101,50 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
         \WC_Admin_Settings::save_fields($this->get_settings());
     }
 
-    public static function handle_test_connection() {
-        error_log(">>> handle_test_connection fired");
-        wp_die(">>> handle_test_connection fired (debug stop)");
+    // public static function handle_test_connection() {
+    //     error_log(">>> handle_test_connection fired");
+    //     if ( ! current_user_can('manage_woocommerce') ) {
+    //         wp_die('Forbidden', 403);
+    //     }
 
-        check_admin_referer('dogpay_test_connection_action', '_wpnonce');
+    //     check_admin_referer('dogpay_test_connection_action', '_wpnonce_dogpay');
 
-        $api_key        = get_option('dogpay_api_key', '');
-        $store_id       = get_option('dogpay_store_id', '');
-        $webhook_secret = get_option('dogpay_webhook_secret', '');
-        $server_url     = untrailingslashit(get_option('dogpay_server_url', ''));
 
-        $test = 'failed';
+    //     $api_key        = get_option('dogpay_api_key', '');
+    //     $store_id       = get_option('dogpay_store_id', '');
+    //     $webhook_secret = get_option('dogpay_webhook_secret', '');
+    //     $server_url     = untrailingslashit(get_option('dogpay_server_url', ''));
 
-        if ($api_key && $store_id && $webhook_secret && $server_url) {
-            $response = wp_remote_post($server_url . '/plugin/test-connection', [
-                'headers' => [
-                    'Content-Type' => 'application/json',
-                    'x-api-key'    => $api_key,
-                ],
-                'body'    => wp_json_encode([
-                    'webhookSecret' => $webhook_secret,
-                ]),
-                'timeout' => 15,
-            ]);
+    //     $test = 'failed';
 
-            if (!is_wp_error($response) && wp_remote_retrieve_response_code($response) === 200) {
-                update_option('dogpay_connection_verified', 1, true);
-                update_option('dogpay_webhook_verified', 1, true);
-                $test = 'success';
-            }
-        } else {
-            $test = 'missing';
-        }
+    //     if ($api_key && $store_id && $webhook_secret && $server_url) {
+    //         $response = wp_remote_post($server_url . '/plugin/test-connection', [
+    //             'headers' => [
+    //                 'Content-Type' => 'application/json',
+    //                 'x-api-key'    => $api_key,
+    //             ],
+    //             'body'    => wp_json_encode([
+    //                 'webhookSecret' => $webhook_secret,
+    //             ]),
+    //             'timeout' => 15,
+    //         ]);
 
-        wp_safe_redirect(add_query_arg([
-            'page'       => 'wc-settings',
-            'tab'        => 'dogpay_settings',
-            'dogpay_test'=> $test,
-        ], admin_url('admin.php')));
-        exit;
-    }
+    //         if (!is_wp_error($response) && wp_remote_retrieve_response_code($response) === 200) {
+    //             update_option('dogpay_connection_verified', 1, true);
+    //             update_option('dogpay_webhook_verified', 1, true);
+    //             $test = 'success';
+    //         }
+    //     } else {
+    //         $test = 'missing';
+    //     }
+
+    //     wp_safe_redirect(add_query_arg([
+    //         'page'       => 'wc-settings',
+    //         'tab'        => 'dogpay_settings',
+    //         'dogpay_test'=> $test,
+    //     ], admin_url('admin.php')));
+    //     exit;
+    // }
 
     public function maybe_show_test_notice(): void {
         if (!isset($_GET['page'], $_GET['tab']) ||
@@ -179,14 +232,17 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
                 'type'   => 'dogpay_custom_markup',
                 'id'     => 'dogpay_test_connection',
                 'markup' => '
-                        <form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">
-                            <input type="hidden" name="action" value="dogpay_test_connection">
-                            ' . wp_nonce_field('dogpay_test_connection_action', '_wpnonce', true, false) . '
-                            <button type="submit" class="button button-primary">' .
-                                esc_html__('Test Connection', 'dogpay-info-for-woocommerce') .
-                            '</button>
-                        </form>',
+                    <input type="hidden" name="action" value="dogpay_test_connection" />
+                    ' . wp_nonce_field('dogpay_test_connection_action', '_wpnonce_dogpay', true, false) . '
+                    <button type="submit"
+                            class="button button-primary"
+                            formmethod="post"
+                            formaction="' . esc_url(admin_url('admin-post.php')) . '">
+                        ' . esc_html__('Test Connection', 'dogpay-info-for-woocommerce') . '
+                    </button>
+                ',
             ],
+            
 
             'dogpay_wizard' => [
                 'title'  => __('Connect to DogPay', 'dogpay-info-for-woocommerce'),
