@@ -82,7 +82,10 @@ class DogpayGateway extends WC_Payment_Gateway {
             return ['result' => 'fail'];
         }
 
+        
+
         $body = json_decode(wp_remote_retrieve_body($response), true);
+        error_log(">>> handle_test_connection fired: " . print_r($body, true));
         if (!isset($body['payment_url'])) {
             wc_add_notice(__('DogPay Error: Invalid response.', 'dogpay-info-for-woocommerce'), 'error');
             error_log('[DogPay] Invalid Response: ' . wp_remote_retrieve_body($response));
@@ -96,13 +99,13 @@ class DogpayGateway extends WC_Payment_Gateway {
         wc_add_notice(__('You will now be redirected to DogPay to complete your payment.', 'dogpay-info-for-woocommerce'), 'notice');
 
 
-        $intermediate_url = add_query_arg([
-            'dogpay_redirect' => urlencode($body['payment_url']),
-        ], $this->get_return_url($order));
+        // $intermediate_url = add_query_arg([
+        //     'dogpay_redirect' => urlencode($body['payment_url']),
+        // ], $this->get_return_url($order));
         
         return [
             'result'   => 'success',
-            'redirect' => $intermediate_url,
+            'redirect' => $body['payment_url'],
         ];
         
     }

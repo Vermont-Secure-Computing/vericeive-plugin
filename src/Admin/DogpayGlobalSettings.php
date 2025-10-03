@@ -19,6 +19,7 @@ class DogpayHandlers {
         $store_id       = get_option('dogpay_store_id', '');
         $webhook_secret = get_option('dogpay_webhook_secret', '');
         $server_url     = untrailingslashit(get_option('dogpay_server_url', ''));
+        $webhook_endpoint = home_url('/?wc-api=dogpay_webhook');
 
         $test = 'failed';
 
@@ -30,6 +31,8 @@ class DogpayHandlers {
                 ],
                 'body'    => wp_json_encode([
                     'webhookSecret' => $webhook_secret,
+                    'storeId' => $store_id,
+                    'webhookEndpoint' => $webhook_endpoint 
                 ]),
                 'timeout' => 15,
             ]);
