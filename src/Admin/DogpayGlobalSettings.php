@@ -206,7 +206,7 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
                 'type'        => 'text',
                 'id'          => 'dogpay_server_url',
                 'default'     => $server_url,
-                'placeholder' => 'http://localhost:3000',
+                'placeholder' => 'https://dogpay.mom',
             ],
 
             'dogpay_api_key' => [
@@ -228,7 +228,9 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
                 'type'    => 'text',
                 'id'      => 'dogpay_webhook_secret',
                 'default' => $webhook_secret,
+                'desc'    => __('Leave this field blank to let the plugin automatically create a webhook when you save. Only fill this in if you’ve already created a webhook manually on dogpay.info and know the webhook secret.', 'dogpay-info-for-woocommerce'),
             ],
+            
 
             'dogpay_test_connection' => [
                 'title'  => __('Test Connection', 'dogpay-info-for-woocommerce'),

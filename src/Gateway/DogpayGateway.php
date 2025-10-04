@@ -62,7 +62,7 @@ class DogpayGateway extends WC_Payment_Gateway {
         $currency  = $order->get_currency();
         $redirect  = $this->get_return_url($order);
 
-        $response = wp_remote_post('http://localhost:3000/plugin/create-payment', [
+        $response = wp_remote_post('https://dogpay.mom/plugin/create-payment', [
             'headers' => [
                 'Content-Type'  => 'application/json',
                 'x-api-key' => $api_key,
@@ -99,13 +99,13 @@ class DogpayGateway extends WC_Payment_Gateway {
         wc_add_notice(__('You will now be redirected to DogPay to complete your payment.', 'dogpay-info-for-woocommerce'), 'notice');
 
 
-        // $intermediate_url = add_query_arg([
-        //     'dogpay_redirect' => urlencode($body['payment_url']),
-        // ], $this->get_return_url($order));
+        $intermediate_url = add_query_arg([
+            'dogpay_redirect' => urlencode($body['payment_url']),
+        ], $this->get_return_url($order));
         
         return [
             'result'   => 'success',
-            'redirect' => $body['payment_url'],
+            'redirect' => $intermediate_url,
         ];
         
     }

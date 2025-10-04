@@ -56,6 +56,13 @@ class Init {
             exit;
         });
 
+        add_action('woocommerce_thankyou', function ($order_id) {
+            if (isset($_GET['dogpay_redirect'])) {
+                $target = esc_url_raw($_GET['dogpay_redirect']);
+                echo "<script>window.location.href = '{$target}';</script>";
+            }
+        });
+
         // Register WooCommerce settings page (only when WC loads its settings)
         add_filter('woocommerce_get_settings_pages', function ($settings) {
             require_once __DIR__ . '/Admin/DogpayGlobalSettings.php';
