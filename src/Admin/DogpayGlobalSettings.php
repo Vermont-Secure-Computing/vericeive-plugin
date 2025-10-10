@@ -201,6 +201,15 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
                 'id'    => 'dogpay_connection_section',
             ],
 
+            'dogpay_wizard' => [
+                'title'  => __('Connect to DogPay', 'dogpay-info-for-woocommerce'),
+                'type'   => 'dogpay_custom_markup',
+                'id'     => 'dogpay_setup_wizard',
+                'markup' => '<a href="' . esc_url($connect_url) . '" class="button button-primary">' .
+                                esc_html__('Connect to DogPay', 'dogpay-info-for-woocommerce') .
+                            '</a>',
+            ],
+
             'dogpay_server_url' => [
                 'title'       => __('DogPay Server URL', 'dogpay-info-for-woocommerce'),
                 'type'        => 'text',
@@ -248,15 +257,6 @@ class DogpayGlobalSettings extends \WC_Settings_Page {
                 ',
             ],
             
-
-            'dogpay_wizard' => [
-                'title'  => __('Connect to DogPay', 'dogpay-info-for-woocommerce'),
-                'type'   => 'dogpay_custom_markup',
-                'id'     => 'dogpay_setup_wizard',
-                'markup' => '<a href="' . esc_url($connect_url) . '" class="button button-primary">' .
-                                esc_html__('Connect to DogPay', 'dogpay-info-for-woocommerce') .
-                            '</a>',
-            ],
 
             'dogpay_connection_status' => [
                 'title'  => __('Connection Status', 'dogpay-info-for-woocommerce'),
