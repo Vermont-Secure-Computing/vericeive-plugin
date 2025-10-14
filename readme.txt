@@ -8,7 +8,7 @@ Stable tag: 1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Accept crypto payments (BTC, BCH, LTC, DOGE, ETH, XMR, USDT) in WooCommerce through DogPay.
+Accept crypto payments (BTC, BCH, LTC, DOGE, Dash) in WooCommerce through DogPay.
 
 == Description ==
 DogPay is a multi-currency crypto payment gateway. This plugin integrates DogPay with WooCommerce for smooth checkout and order processing.
