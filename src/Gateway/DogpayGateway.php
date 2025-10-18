@@ -47,8 +47,6 @@ class DogpayGateway extends WC_Payment_Gateway {
         $has_config = get_option('dogpay_api_key') && get_option('dogpay_store_id');
         $available = $enabled && $has_config;
     
-        // error_log('[DogPay] is_available: ' . ($available ? 'true' : 'false'));
-    
         return $available;
     }
     
@@ -62,7 +60,11 @@ class DogpayGateway extends WC_Payment_Gateway {
         $currency  = $order->get_currency();
         $redirect  = $this->get_return_url($order);
 
-        $response = wp_remote_post('https://dogpay.mom/plugin/create-payment', [
+        $api_url = defined('WP_DEBUG') && WP_DEBUG
+        ? 'http://localhost:3000/plugin/create-payment'
+        : 'https://dogpay.mom/plugin/create-payment';
+
+        $response = wp_remote_post($api_url, [
             'headers' => [
                 'Content-Type'  => 'application/json',
                 'x-api-key' => $api_key,
@@ -78,17 +80,14 @@ class DogpayGateway extends WC_Payment_Gateway {
 
         if (is_wp_error($response)) {
             wc_add_notice(__('DogPay Error: Unable to connect.', 'dogpay-info-for-woocommerce'), 'error');
-            error_log('[DogPay] WP Error: ' . $response->get_error_message());
             return ['result' => 'fail'];
         }
 
         
 
         $body = json_decode(wp_remote_retrieve_body($response), true);
-        error_log(">>> handle_test_connection fired: " . print_r($body, true));
         if (!isset($body['payment_url'])) {
             wc_add_notice(__('DogPay Error: Invalid response.', 'dogpay-info-for-woocommerce'), 'error');
-            error_log('[DogPay] Invalid Response: ' . wp_remote_retrieve_body($response));
             return ['result' => 'fail'];
         }
 
@@ -100,7 +99,8 @@ class DogpayGateway extends WC_Payment_Gateway {
 
 
         $intermediate_url = add_query_arg([
-            'dogpay_redirect' => urlencode($body['payment_url']),
+            'dogpay_redirect' => rawurlencode( $body['payment_url'] ),
+            '_wpnonce'        => wp_create_nonce( 'dogpay_redirect_nonce' ),
         ], $this->get_return_url($order));
         
         return [

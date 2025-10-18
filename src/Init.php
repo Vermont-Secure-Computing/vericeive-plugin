@@ -8,16 +8,6 @@ use VermountSecureComputing\DogpayInfoForWoocommerce\Gateway\DogpayGateway;
 
 class Init {
     public static function register() {
-        error_log(">>> Init::register firing");
-
-        // Load translations
-        add_action('init', function () {
-            load_plugin_textdomain(
-                'dogpay-info-for-woocommerce',
-                false,
-                dirname(plugin_basename(__DIR__ . '/../dogpay-info-for-woocommerce.php')) . '/languages'
-            );
-        });
 
         // Classic gateway
         add_filter('woocommerce_payment_gateways', function ($gateways) {
@@ -55,13 +45,43 @@ class Init {
             wp_redirect($auth_url);
             exit;
         });
+        
 
-        add_action('woocommerce_thankyou', function ($order_id) {
-            if (isset($_GET['dogpay_redirect'])) {
-                $target = esc_url_raw($_GET['dogpay_redirect']);
-                echo "<script>window.location.href = '{$target}';</script>";
+        add_action('woocommerce_thankyou', function ( $order_id ) {
+            $nonce_raw = isset( $_GET['_wpnonce'] )
+                ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) )
+                : '';
+        
+            $redirect_raw = isset( $_GET['dogpay_redirect'] )
+                ? sanitize_text_field( wp_unslash( $_GET['dogpay_redirect'] ) )
+                : '';
+            
+        
+            if ( empty( $nonce_raw ) || empty( $redirect_raw ) ) {
+                return;
             }
+        
+            if ( ! wp_verify_nonce( $nonce_raw, 'dogpay_redirect_nonce' ) ) {
+                return;
+            }
+        
+            $redirect_url = esc_url_raw( rawurldecode( $redirect_raw ) );
+            if ( empty( $redirect_url ) ) {
+                return;
+            }
+        
+            ?>
+            <script>
+                const currentUrl = new URL(window.location.href);
+                currentUrl.searchParams.delete('dogpay_redirect');
+                currentUrl.searchParams.delete('_wpnonce');
+                window.history.replaceState({}, document.title, currentUrl.toString());
+                window.location.href = <?php echo wp_json_encode( $redirect_url ); ?>;
+            </script>
+            <?php
         });
+        
+        
 
         // Register WooCommerce settings page (only when WC loads its settings)
         add_filter('woocommerce_get_settings_pages', function ($settings) {
@@ -80,21 +100,20 @@ class Init {
     }
 
     public static function handle_webhook() {
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        if ( ! isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST' ) {
             status_header(405);
             exit;
         }
+        
 
         $raw  = file_get_contents('php://input');
         $data = json_decode($raw, true);
 
         if (empty($data)) {
-            error_log('[DogPay Webhook] Invalid JSON');
             status_header(400);
             exit;
         }
 
-        error_log('[DogPay Webhook] Received: ' . print_r($data, true));
 
         if (!empty($data['order_id']) && !empty($data['status'])) {
             $order_id = intval($data['order_id']);

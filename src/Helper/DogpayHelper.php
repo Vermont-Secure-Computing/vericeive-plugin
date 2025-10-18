@@ -34,7 +34,10 @@ class DogpayHelper {
 		$store_id = get_option('dogpay_store_id', ''); 
 
 		// 5) Use configured DogPay server base (fallback to production)
-		$api_base = get_option('dogpay_server_url', 'https://dogpay.mom');
+		$api_base = defined('WP_DEBUG') && WP_DEBUG
+		? get_option('dogpay_server_url', 'http://localhost:3000')
+		: get_option('dogpay_server_url', 'https://dogpay.mom');
+
 		$api_base = rtrim($api_base, '/');
 
 		// 6) Build request payload

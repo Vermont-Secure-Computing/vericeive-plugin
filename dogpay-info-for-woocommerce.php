@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DogPay Info for WooCommerce
  * Plugin URI: https://dogpay.info
- * Description: Accept crypto payments (BTC, BCH, LTC, DOGE, ETH, XMR, USDT) using DogPay.
+ * Description: Accept crypto payments (BTC, BCH, LTC, DOGE, DASH) using DogPay.
  * Version: 1.0
  * Author: Vermount Secure Computing
  * Author URI: https://dogpay.info

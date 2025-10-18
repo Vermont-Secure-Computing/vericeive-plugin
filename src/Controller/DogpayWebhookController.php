@@ -6,8 +6,6 @@ defined('ABSPATH') || exit;
 
 class DogpayWebhookController {
 	public static function handle(\WP_REST_Request $request) {
-		// Log incoming request for debugging
-		error_log('[DogPay] Webhook triggered: ' . json_encode($request->get_json_params()));
 	
 		// Validate webhook secret
 		$secret   = get_option('dogpay_webhook_secret');
