@@ -27,7 +27,10 @@ class Init {
         });
 
         // Webhook (legacy wc-api)
-        add_action('woocommerce_api_dogpay_webhook', [self::class, 'handle_webhook']);
+        add_action(
+            'woocommerce_api_dogpay_webhook',
+            [\VermountSecureComputing\DogpayInfoForWoocommerce\Controller\DogpayWebhookController::class, 'handle']
+        );
 
         // REST API webhook
         add_action('rest_api_init', function () {
@@ -70,6 +73,13 @@ class Init {
                 return;
             }
         
+            $order = wc_get_order($order_id);
+            if ($order) {
+                $txid = $order->get_meta('_dogpay_txid');
+                if ($txid) {
+                    echo '<p><strong>Transaction ID:</strong> ' . esc_html($txid) . '</p>';
+                }
+            }
             ?>
             <script>
                 const currentUrl = new URL(window.location.href);
@@ -97,6 +107,53 @@ class Init {
             }
             \VermountSecureComputing\DogpayInfoForWoocommerce\Admin\DogpayHandlers::handle_test_connection();
         });
+
+        add_action('woocommerce_order_details_after_order_table', function ($order) {
+            if ( ! $order instanceof \WC_Order ) {
+                return;
+            }
+        
+            $txid = $order->get_meta('_dogpay_txid');
+            $coin = $order->get_meta('_dogpay_coin');
+        
+            if ( ! empty($txid) ) {
+                echo '<section class="woocommerce-dogpay-txid" style="margin-top:20px">';
+                echo '<h2>' . esc_html__('DogPay Transaction', 'dogpay-info-for-woocommerce') . '</h2>';
+                echo '<p><strong>' . esc_html__('Coin:', 'dogpay-info-for-woocommerce') . '</strong> ' . esc_html($coin ?: '-') . '</p>';
+                echo '<p><strong>' . esc_html__('Transaction ID:', 'dogpay-info-for-woocommerce') . '</strong> ' . esc_html($txid) . '</p>';
+                echo '</section>';
+            }
+        });
+
+        add_action('woocommerce_admin_order_data_after_billing_address', function ($order) {
+            if ( ! $order instanceof \WC_Order ) {
+                return;
+            }
+        
+            $txid = $order->get_meta('_dogpay_txid');
+            $coin = $order->get_meta('_dogpay_coin');
+        
+            if (empty($txid) && empty($coin)) {
+                return;
+            }
+        
+            // natural spacing to separate from billing section
+            echo '<div style="margin-top:10px;">';
+        
+            echo '<h4 style="margin:0 0 5px 0; font-size:14px; font-weight:600; color:#23282d;">' 
+                . esc_html__('DogPay Transaction Info', 'dogpay-info-for-woocommerce') . 
+                '</h4>';
+        
+            if ($coin) {
+                echo '<p style="margin:0 0 4px 0;"><strong>' . esc_html__('Coin:', 'dogpay-info-for-woocommerce') . '</strong> ' . esc_html($coin) . '</p>';
+            }
+        
+            if ($txid) {
+                echo '<p style="margin:0;"><strong>' . esc_html__('Transaction ID:', 'dogpay-info-for-woocommerce') . '</strong> ' . esc_html($txid) . '</p>';
+            }
+        
+            echo '</div>';
+        });                
     }
 
     public static function handle_webhook() {
