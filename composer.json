@@ -1,6 +1,6 @@
 {
-    "name": "vermount-secure-computing/dogpay-info-for-woocommerce",
-    "description": "DogPay WooCommerce plugin",
+    "name": "vermount-secure-computing/vericeive-for-woocommerce",
+    "description": "Vericeive WooCommerce plugin",
     "type": "project",
     "require": {
         "php": ">=7.4"
@@ -8,18 +8,22 @@
     "license": "MIT",
     "autoload": {
         "psr-4": {
-            "VermountSecureComputing\\DogpayInfoForWoocommerce\\": "src/"
+            "VermountSecureComputing\\VericeiveForWoocommerce\\": "src/"
         }
     },
     "authors": [
         {
             "name": "Robert Gludo II",
-            "email": "robert_gludo@yahoo.com"
+            "email": "robert_gludo@vtscc.org"
         }
     ],
     "minimum-stability": "stable",
     "require-dev": {
         "phpunit/phpunit": "^12.2",
         "yoast/phpunit-polyfills": "^4.0"
+    },
+    "config": {
+        "vendor-dir": "vendor-vericeive",
+        "autoloader-suffix": "Vericeive"
     }
 }

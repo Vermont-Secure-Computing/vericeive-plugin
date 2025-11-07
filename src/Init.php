@@ -1,17 +1,17 @@
 <?php
 
-namespace VermountSecureComputing\DogpayInfoForWoocommerce;
+namespace VermountSecureComputing\VericeiveForWoocommerce;
 
 use Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry;
-use VermountSecureComputing\DogpayInfoForWoocommerce\Blocks\DogpayGatewayBlockIntegration;
-use VermountSecureComputing\DogpayInfoForWoocommerce\Gateway\DogpayGateway;
+use VermountSecureComputing\VericeiveForWoocommerce\Blocks\VericeiveGatewayBlockIntegration;
+use VermountSecureComputing\VericeiveForWoocommerce\Gateway\VericeiveGateway;
 
 class Init {
     public static function register() {
 
         // Classic gateway
         add_filter('woocommerce_payment_gateways', function ($gateways) {
-            $gateways[] = DogpayGateway::class;
+            $gateways[] = VericeiveGateway::class;
             return $gateways;
         });
 
@@ -19,32 +19,29 @@ class Init {
         add_action('woocommerce_blocks_loaded', function () {
             if (
                 class_exists(PaymentMethodRegistry::class) &&
-                class_exists(DogpayGatewayBlockIntegration::class)
+                class_exists(VericeiveGatewayBlockIntegration::class)
             ) {
                 $registry = \wc_get_container()->get(PaymentMethodRegistry::class);
-                $registry->register(new DogpayGatewayBlockIntegration());
+                $registry->register(new VericeiveGatewayBlockIntegration());
             }
         });
 
         // Webhook (legacy wc-api)
         add_action(
-            'woocommerce_api_dogpay_webhook',
-            [\VermountSecureComputing\DogpayInfoForWoocommerce\Controller\DogpayWebhookController::class, 'handle']
+            'woocommerce_api_vericeive_webhook',
+            [\VermountSecureComputing\VericeiveForWoocommerce\Controller\VericeiveWebhookController::class, 'handle']
         );
 
         // REST API webhook
-        add_action('rest_api_init', function () {
-            require_once __DIR__ . '/Controller/DogpayWebhookController.php';
-            register_rest_route('dogpay/v1', '/webhook', [
-                'methods'             => 'POST',
-                'callback'            => [\VermountSecureComputing\DogpayInfoForWoocommerce\Controller\DogpayWebhookController::class, 'handle'],
-                'permission_callback' => '__return_true',
-            ]);
-        });
+        require_once __DIR__ . '/Controller/VericeiveWebhookController.php';
+        add_action(
+            'woocommerce_api_vericeive_webhook',
+            [\VermountSecureComputing\VericeiveForWoocommerce\Controller\VericeiveWebhookController::class, 'handle']
+        );
 
         // Start OAuth flow
-        add_action('admin_post_dogpay_start_auth', function () {
-            $auth_url = \VermountSecureComputing\DogpayInfoForWoocommerce\Helper\DogpayHelper::build_authorization_url();
+        add_action('admin_post_vericeive_start_auth', function () {
+            $auth_url = \VermountSecureComputing\VericeiveForWoocommerce\Helper\VericeiveHelper::build_authorization_url();
             wp_redirect($auth_url);
             exit;
         });
@@ -55,8 +52,8 @@ class Init {
                 ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) )
                 : '';
         
-            $redirect_raw = isset( $_GET['dogpay_redirect'] )
-                ? sanitize_text_field( wp_unslash( $_GET['dogpay_redirect'] ) )
+            $redirect_raw = isset( $_GET['vericeive_redirect'] )
+                ? sanitize_text_field( wp_unslash( $_GET['vericeive_redirect'] ) )
                 : '';
             
         
@@ -64,7 +61,7 @@ class Init {
                 return;
             }
         
-            if ( ! wp_verify_nonce( $nonce_raw, 'dogpay_redirect_nonce' ) ) {
+            if ( ! wp_verify_nonce( $nonce_raw, 'vericeive_redirect_nonce' ) ) {
                 return;
             }
         
@@ -75,7 +72,7 @@ class Init {
         
             $order = wc_get_order($order_id);
             if ($order) {
-                $txid = $order->get_meta('_dogpay_txid');
+                $txid = $order->get_meta('_vericeive_txid');
                 if ($txid) {
                     echo '<p><strong>Transaction ID:</strong> ' . esc_html($txid) . '</p>';
                 }
@@ -83,7 +80,7 @@ class Init {
             ?>
             <script>
                 const currentUrl = new URL(window.location.href);
-                currentUrl.searchParams.delete('dogpay_redirect');
+                currentUrl.searchParams.delete('vericeive_redirect');
                 currentUrl.searchParams.delete('_wpnonce');
                 window.history.replaceState({}, document.title, currentUrl.toString());
                 window.location.href = <?php echo wp_json_encode( $redirect_url ); ?>;
@@ -95,17 +92,17 @@ class Init {
 
         // Register WooCommerce settings page (only when WC loads its settings)
         add_filter('woocommerce_get_settings_pages', function ($settings) {
-            require_once __DIR__ . '/Admin/DogpayGlobalSettings.php';
-            $settings[] = new \VermountSecureComputing\DogpayInfoForWoocommerce\Admin\DogpayGlobalSettings();
+            require_once __DIR__ . '/Admin/VericeiveGlobalSettings.php';
+            $settings[] = new \VermountSecureComputing\VericeiveForWoocommerce\Admin\VericeiveGlobalSettings();
             return $settings;
         });
 
         // Hook "Test Connection" handler globally
-        add_action('admin_post_dogpay_test_connection', function () {
-            if ( ! class_exists(\VermountSecureComputing\DogpayInfoForWoocommerce\Admin\DogpayHandlers::class) ) {
-                require_once __DIR__ . '/Admin/DogpayGlobalSettings.php';
+        add_action('admin_post_vericeive_test_connection', function () {
+            if ( ! class_exists(\VermountSecureComputing\VericeiveForWoocommerce\Admin\VericeiveHandlers::class) ) {
+                require_once __DIR__ . '/Admin/VericeiveGlobalSettings.php';
             }
-            \VermountSecureComputing\DogpayInfoForWoocommerce\Admin\DogpayHandlers::handle_test_connection();
+            \VermountSecureComputing\VericeiveForWoocommerce\Admin\VericeiveHandlers::handle_test_connection();
         });
 
         add_action('woocommerce_order_details_after_order_table', function ($order) {
@@ -113,14 +110,14 @@ class Init {
                 return;
             }
         
-            $txid = $order->get_meta('_dogpay_txid');
-            $coin = $order->get_meta('_dogpay_coin');
+            $txid = $order->get_meta('_vericeive_txid');
+            $coin = $order->get_meta('_vericeive_coin');
         
             if ( ! empty($txid) ) {
-                echo '<section class="woocommerce-dogpay-txid" style="margin-top:20px">';
-                echo '<h2>' . esc_html__('DogPay Transaction', 'dogpay-info-for-woocommerce') . '</h2>';
-                echo '<p><strong>' . esc_html__('Coin:', 'dogpay-info-for-woocommerce') . '</strong> ' . esc_html($coin ?: '-') . '</p>';
-                echo '<p><strong>' . esc_html__('Transaction ID:', 'dogpay-info-for-woocommerce') . '</strong> ' . esc_html($txid) . '</p>';
+                echo '<section class="woocommerce-vericeive-txid" style="margin-top:20px">';
+                echo '<h2>' . esc_html__('Vericeive Transaction', 'vericeive-for-woocommerce') . '</h2>';
+                echo '<p><strong>' . esc_html__('Coin:', 'vericeive-for-woocommerce') . '</strong> ' . esc_html($coin ?: '-') . '</p>';
+                echo '<p><strong>' . esc_html__('Transaction ID:', 'vericeive-for-woocommerce') . '</strong> ' . esc_html($txid) . '</p>';
                 echo '</section>';
             }
         });
@@ -130,8 +127,8 @@ class Init {
                 return;
             }
         
-            $txid = $order->get_meta('_dogpay_txid');
-            $coin = $order->get_meta('_dogpay_coin');
+            $txid = $order->get_meta('_vericeive_txid');
+            $coin = $order->get_meta('_vericeive_coin');
         
             if (empty($txid) && empty($coin)) {
                 return;
@@ -141,15 +138,15 @@ class Init {
             echo '<div style="margin-top:10px;">';
         
             echo '<h4 style="margin:0 0 5px 0; font-size:14px; font-weight:600; color:#23282d;">' 
-                . esc_html__('DogPay Transaction Info', 'dogpay-info-for-woocommerce') . 
+                . esc_html__('Vericeive Transaction Info', 'vericeive-for-woocommerce') . 
                 '</h4>';
         
             if ($coin) {
-                echo '<p style="margin:0 0 4px 0;"><strong>' . esc_html__('Coin:', 'dogpay-info-for-woocommerce') . '</strong> ' . esc_html($coin) . '</p>';
+                echo '<p style="margin:0 0 4px 0;"><strong>' . esc_html__('Coin:', 'vericeive-for-woocommerce') . '</strong> ' . esc_html($coin) . '</p>';
             }
         
             if ($txid) {
-                echo '<p style="margin:0;"><strong>' . esc_html__('Transaction ID:', 'dogpay-info-for-woocommerce') . '</strong> ' . esc_html($txid) . '</p>';
+                echo '<p style="margin:0;"><strong>' . esc_html__('Transaction ID:', 'vericeive-for-woocommerce') . '</strong> ' . esc_html($txid) . '</p>';
             }
         
             echo '</div>';
@@ -179,7 +176,7 @@ class Init {
             if ($order = wc_get_order($order_id)) {
                 if ($status === 'paid') {
                     $order->payment_complete();
-                    $order->add_order_note('Payment confirmed via DogPay webhook.');
+                    $order->add_order_note('Payment confirmed via Vericeive webhook.');
                 }
             }
         }

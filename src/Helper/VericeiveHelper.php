@@ -1,8 +1,8 @@
 <?php
 
-namespace VermountSecureComputing\DogpayInfoForWoocommerce\Helper;
+namespace VermountSecureComputing\VericeiveForWoocommerce\Helper;
 
-class DogpayHelper {
+class VericeiveHelper {
 	public static function build_authorization_url(): string {
 		// 1) Resolve admin email (fallback to site admin)
 		$admin_users = get_users([
@@ -14,32 +14,35 @@ class DogpayHelper {
 		$email = !empty($admin_users) ? $admin_users[0]->user_email : get_bloginfo('admin_email');
 
 		// 2) Use your registered REST route for the webhook endpoint
-		//    Make sure you have a matching register_rest_route('dogpay/v1', '/webhook', ...) elsewhere.
-		$webhook = rest_url('dogpay/v1/webhook');
+		//    Make sure you have a matching register_rest_route('vericeive/v1', '/webhook', ...) elsewhere.
+		$webhook = home_url('/?wc-api=vericeive_webhook');
 
 		// 3) Redirect back to the WC settings tab with a nonce the settings page will verify
-		$return_nonce = wp_create_nonce('dogpay_connect_return');
+		$return_nonce = wp_create_nonce('vericeive_connect_return');
 		$redirect_url = add_query_arg(
 			['_wpnonce' => $return_nonce],
-			admin_url('admin.php?page=wc-settings&tab=dogpay_settings')
+			admin_url('admin.php?page=wc-settings&tab=vericeive_settings')
 		);
 
 		// 4) Ensure we have a webhook secret (only generate if empty)
-		$webhook_secret = get_option('dogpay_webhook_secret', '');
+		$webhook_secret = get_option('vericeive_webhook_secret', '');
 		if ($webhook_secret === '' || $webhook_secret === null) {
 			$webhook_secret = bin2hex(random_bytes(16));
-			update_option('dogpay_webhook_secret', $webhook_secret);
+			update_option('vericeive_webhook_secret', $webhook_secret);
 		}
 
-		$store_id = get_option('dogpay_store_id', ''); 
+		$store_id = get_option('vericeive_store_id', ''); 
 
-		// 5) Use configured DogPay server base (fallback to production)
-		$api_base = defined('WP_DEBUG') && WP_DEBUG
-		? get_option('dogpay_server_url', 'http://localhost:3000')
-		: get_option('dogpay_server_url', 'https://dogpay.mom');
+		$site_host = wp_parse_url(home_url(), PHP_URL_HOST);
 
-		$api_base = rtrim($api_base, '/');
+		// 5) Use configured Vericeive server base (fallback to production)
+		if (in_array($site_host, ['dogpaytest.local', 'localhost', '127.0.0.1'], true)) {
+            $server_url = 'http://localhost:3000';
+        } else {
+            $server_url = 'https://dogpay.mom';
+        }
 
+        $server_url = rtrim($server_url, '/');
 		// 6) Build request payload
 		$payload = [
 			'email'          => $email,
@@ -47,14 +50,17 @@ class DogpayHelper {
 			'webhook'        => esc_url_raw($webhook),
 			'webhook_secret' => $webhook_secret,
 			'redirect_url'   => esc_url_raw($redirect_url),
+			'site'			 => 'vericeive',
 			// Optional but often useful context for your backend:
 			// 'site_url'       => site_url(),
 			// 'site_name'      => get_bloginfo('name'),
-			// 'plugin'         => 'dogpay-info-for-woocommerce',
+			// 'plugin'         => 'vericeive-info-for-woocommerce',
 		];
 
-		// 7) POST to DogPay start-auth
-		$response = wp_remote_post($api_base . '/plugin/start-auth', [
+		echo "<p style='font-family:monospace;color:green;'>Attempting POST to: " . esc_html($api_base . '/plugin/start-auth') . "</p>";
+
+		// 7) POST to Vericeive start-auth
+		$response = wp_remote_post($server_url . '/plugin/start-auth', [
 			'headers'     => ['Content-Type' => 'application/json'],
 			'timeout'     => 20,
 			'body'        => wp_json_encode($payload),
@@ -78,7 +84,7 @@ class DogpayHelper {
 			return '#';
 		}
 
-		// 8) Return DogPay's auth URL
+		// 8) Return Vericeive's auth URL
 		// return esc_url($data['auth_url']);
 		return $data['auth_url']; 
 	}

@@ -2,11 +2,11 @@ const path = require('path');
 
 module.exports = {
   entry: {
-    'dogpay-block': './assets/js/dogpay-block.js',
+    'vericeive-block': './assets/js/vericeive-block.js',
   },
   output: {
     path: path.resolve(__dirname, 'build'),
-    filename: '[name].build.js', // will produce dogpay-block.build.js & dogpay-admin.build.js
+    filename: '[name].build.js', // will produce vericeive-block.build.js & vericeive-admin.build.js
     libraryTarget: 'this',
   },
   module: {

@@ -1,4 +1,4 @@
-// dogpay-block.js — no imports; use WP/WC globals safely
+// vericeive-block.js — no imports; use WP/WC globals safely
 (function () {
   // Resolve globals safely
   var wpEl = window.wp && window.wp.element ? window.wp.element : null;
@@ -12,39 +12,39 @@
       : null;
 
   if (!registry) {
-    console.warn('[DogPay] wcBlocksRegistry not ready');
+    console.warn('[Vericeive] wcBlocksRegistry not ready');
     return;
   }
 
   // Safe logo (won’t crash if localized data isn’t there yet)
-  var logoUrl = (window.DogPayBlockData && window.DogPayBlockData.logoUrl) ? DogPayBlockData.logoUrl : null;
+  var logoUrl = (window.VericeiveBlockData && window.VericeiveBlockData.logoUrl) ? VericeiveBlockData.logoUrl : null;
 
   // Label component with debug
   var Label = function () {
-    console.log('[DogPay] rendering label component', { hasLogo: !!logoUrl });
+    console.log('[Vericeive] rendering label component', { hasLogo: !!logoUrl });
     return el(
       'div',
       { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
       [
-        logoUrl ? el('img', { src: logoUrl, alt: 'DogPay Logo', width: 24, height: 24, key: 'logo' }) : null,
-        el('span', { key: 'text' }, 'DogPay (Crypto)'),
+        logoUrl ? el('img', { src: logoUrl, alt: 'Vericeive Logo', width: 24, height: 24, key: 'logo' }) : null,
+        el('span', { key: 'text' }, 'Vericeive (Crypto)'),
       ]
     );
   };
 
   registry.registerPaymentMethod({
-    name: 'dogpay',
-    paymentMethodId: 'dogpay',
+    name: 'vericeive',
+    paymentMethodId: 'vericeive',
     label: el(Label, null),
-    content: el('p', null, 'Pay securely with crypto via DogPay.'),
-    edit: el('p', null, 'DogPay payment selected.'),
+    content: el('p', null, 'Pay securely with crypto via Vericeive.'),
+    edit: el('p', null, 'Vericeive payment selected.'),
     canMakePayment: function () { return true; },
-    ariaLabel: 'DogPay payment method',
+    ariaLabel: 'Vericeive payment method',
     supports: { features: ['products'] },
   });
 
   if (typeof registry.getAllPaymentMethods === 'function') {
-    console.log('[DogPay] methods:', registry.getAllPaymentMethods());
+    console.log('[Vericeive] methods:', registry.getAllPaymentMethods());
   }
-  console.log('[DogPay Block] registered');
+  console.log('[Vericeive Block] registered');
 })();
