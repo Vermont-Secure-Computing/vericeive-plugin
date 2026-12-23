@@ -2,6 +2,8 @@
 
 namespace VermountSecureComputing\VericeiveForWoocommerce\Admin;
 
+use VermountSecureComputing\VericeiveForWoocommerce\Helper\VericeiveHelper;
+
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -114,6 +116,11 @@ class VericeiveGlobalSettings extends \WC_Settings_Page {
 
     public function save(): void {
         \WC_Admin_Settings::save_fields($this->get_settings());
+
+        if (trim((string) get_option('vericeive_webhook_secret', '')) === '') {
+            VericeiveHelper::ensure_webhook_secret();
+            \WC_Admin_Settings::add_message(__('A webhook secret was created. Click Test Connection to send it to Vericeive.', 'vericeive-for-woocommerce'));
+        }
     }
 
 

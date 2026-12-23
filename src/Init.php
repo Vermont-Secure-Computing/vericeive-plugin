@@ -152,37 +152,4 @@ class Init {
             echo '</div>';
         });                
     }
-
-    public static function handle_webhook() {
-        if ( ! isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST' ) {
-            status_header(405);
-            exit;
-        }
-        
-
-        $raw  = file_get_contents('php://input');
-        $data = json_decode($raw, true);
-
-        if (empty($data)) {
-            status_header(400);
-            exit;
-        }
-
-
-        if (!empty($data['order_id']) && !empty($data['status'])) {
-            $order_id = intval($data['order_id']);
-            $status   = sanitize_text_field($data['status']);
-
-            if ($order = wc_get_order($order_id)) {
-                if ($status === 'paid') {
-                    $order->payment_complete();
-                    $order->add_order_note('Payment confirmed via Vericeive webhook.');
-                }
-            }
-        }
-
-        status_header(200);
-        echo json_encode(['success' => true]);
-        exit;
-    }
 }

@@ -3,7 +3,7 @@
  * Plugin Name: Vericeive for WooCommerce
  * Plugin URI: https://vericeive.com
  * Description: Accept crypto payments (BTC, BCH, LTC, DOGE, DASH) using Vericeive.
- * Version: 1.0
+ * Version: 1.0.1
  * Author: Vermount Secure Computing
  * Author URI: https://vtscc.org
  * License: GPLv2 or later
