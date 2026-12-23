@@ -51,8 +51,13 @@ class VericeiveWebhookController {
         // Load stored option (sanitized just in case)
         $stored = sanitize_text_field( get_option( 'vericeive_webhook_secret' ) );
 
+        // Without a stored secret we can't tell who is calling, so refuse
+        if ( $stored === '' ) {
+            wp_send_json( [ 'error' => 'Webhook secret not configured' ], 403 );
+        }
+
         // Timing-safe compare
-        if ( $stored && ! hash_equals( $stored, $received ) ) {
+        if ( ! hash_equals( $stored, $received ) ) {
             wp_send_json( [ 'error' => 'Invalid webhook secret' ], 403 );
         }
 

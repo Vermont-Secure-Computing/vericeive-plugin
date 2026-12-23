@@ -3,6 +3,18 @@
 namespace VermountSecureComputing\VericeiveForWoocommerce\Helper;
 
 class VericeiveHelper {
+	/** Returns the webhook secret, creating one if none is saved. */
+	public static function ensure_webhook_secret(): string {
+		$secret = trim((string) get_option('vericeive_webhook_secret', ''));
+		if ($secret === '') {
+			$secret = bin2hex(random_bytes(16));
+			update_option('vericeive_webhook_secret', $secret);
+			// Vericeive doesn't know this secret until the store connects or tests the connection
+			update_option('vericeive_webhook_verified', 0);
+		}
+		return $secret;
+	}
+
 	public static function build_authorization_url(): string {
 		// 1) Resolve admin email (fallback to site admin)
 		$admin_users = get_users([
@@ -25,11 +37,7 @@ class VericeiveHelper {
 		);
 
 		// 4) Ensure we have a webhook secret (only generate if empty)
-		$webhook_secret = get_option('vericeive_webhook_secret', '');
-		if ($webhook_secret === '' || $webhook_secret === null) {
-			$webhook_secret = bin2hex(random_bytes(16));
-			update_option('vericeive_webhook_secret', $webhook_secret);
-		}
+		$webhook_secret = self::ensure_webhook_secret();
 
 		$store_id = get_option('vericeive_store_id', ''); 
 

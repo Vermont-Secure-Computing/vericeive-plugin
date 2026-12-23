@@ -44,7 +44,8 @@ class VericeiveGateway extends WC_Payment_Gateway {
 
     public function is_available() {
         $enabled = $this->enabled === 'yes';
-        $has_config = get_option('vericeive_api_key') && get_option('vericeive_store_id');
+        // Without a webhook secret, payments could never be confirmed
+        $has_config = get_option('vericeive_api_key') && get_option('vericeive_store_id') && get_option('vericeive_webhook_secret');
         $available = $enabled && $has_config;
     
         return $available;
